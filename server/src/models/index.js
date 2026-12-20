@@ -191,9 +191,9 @@ deliveryLogSchema.index({ messageId: 1, receiverId: 1 }, { unique: true });
 
 const aiUsageSchema = new Schema(
   {
-    kind: { type: String, enum: ['analyze', 'translate', 'summarize'], required: true },
+    kind: { type: String, enum: ['analyze', 'translate', 'summarize', 'distill', 'executive_summary', 'tts', 'asr'], required: true },
     ok: { type: Boolean, required: true },
-    source: { type: String, enum: ['groq', 'gemini', 'fallback'], required: true },
+    source: { type: String, enum: ['bhashini', 'groq', 'gemini', 'fallback'], required: true },
     latencyMs: Number,
     error: { type: String, maxlength: 200 },
     userId: ref('User'),

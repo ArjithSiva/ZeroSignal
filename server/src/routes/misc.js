@@ -12,11 +12,11 @@ import { sanitizeText } from '../utils/sanitize.js';
 const text = (min, max) => z.string().trim().min(min).max(max).transform((s) => sanitizeText(s, max)).pipe(z.string().min(min));
 
 // ───────────────────────── AI ─────────────────────────
-export function aiRoutes({ ai, limiters }) {
+export function aiRoutes({ ai, limiters, bhashini = null }) {
   const r = Router();
   r.use(authenticate);
 
-  r.get('/status', requireRole('broadcaster', 'admin'), (_req, res) => res.json({ enabled: ai.enabled, fallbackAvailable: true }));
+  r.get('/status', requireRole('broadcaster', 'admin'), (_req, res) => res.json({ enabled: ai.enabled, bhashiniEnabled: Boolean(bhashini?.enabled), fallbackAvailable: true }));
 
   r.post(
     '/summarize',
@@ -32,6 +32,41 @@ export function aiRoutes({ ai, limiters }) {
     limiters.ai,
     validate({ body: z.object({ text: text(3, 4000), summary: text(3, 300).optional(), action: text(3, 300).optional(), lang: z.enum(LANGUAGE_CODES.filter((l) => l !== 'en')) }) }),
     asyncHandler(async (req, res) => res.json(await ai.translate({ text: req.body.text, summary: req.body.summary, action: req.body.action }, req.body.lang, { userId: req.user.id }))),
+  );
+
+  r.post(
+    '/tts',
+    limiters.ai,
+    validate({ body: z.object({ text: text(1, 1000), lang: z.enum(LANGUAGE_CODES).default('en'), gender: z.enum(['male', 'female']).default('female') }) }),
+    asyncHandler(async (req, res) => {
+      if (!bhashini?.enabled) {
+        return res.json({ unavailable: true, fallback: 'webspeech', provider: 'webspeech' });
+      }
+      try {
+        const result = await bhashini.synthesizeSpeech(req.body);
+        return res.json(result);
+      } catch {
+        return res.json({ unavailable: true, fallback: 'webspeech', provider: 'webspeech' });
+      }
+    }),
+  );
+
+  r.post(
+    '/asr',
+    requireRole('broadcaster', 'admin'),
+    limiters.ai,
+    validate({ body: z.object({ audioBase64: z.string().min(16).max(1_000_000), lang: z.enum(LANGUAGE_CODES).default('en') }) }),
+    asyncHandler(async (req, res) => {
+      if (!bhashini?.enabled) {
+        return res.json({ unavailable: true, transcript: null, provider: 'none' });
+      }
+      try {
+        const result = await bhashini.transcribeSpeech({ audioBase64: req.body.audioBase64, lang: req.body.lang, audioFormat: 'wav' });
+        return res.json({ transcript: result.text, provider: result.provider, latencyMs: result.latencyMs });
+      } catch {
+        return res.json({ unavailable: true, transcript: null, provider: 'none' });
+      }
+    }),
   );
   return r;
 }
