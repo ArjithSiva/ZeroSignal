@@ -61,6 +61,7 @@ Plan of record: [zerosignal_implementation_plan.md](zerosignal_implementation_pl
 | Phase 10B (v2) | Wired `dispatchCriticalDigestAsync()`, `playAlertTts()` + 7-lang offline markers (`Receiver.jsx`), visible **Dictate (15s)** ASR mic (`Composer.jsx`), visible **Generate AI Summary** button & printable card (`Analytics.jsx`) | Done (`v2-phase-10-bhashini-ai`; **34/34 files, 563/563 tests**, build 5.78s) |
 | Phase 11A (v2) | Cloudinary v2 SDK, `cloudinary.js` (tier-adaptive URLs, `<= 3.5 MB` MIME validation, 30d TTL tag), `MediaAsset` model, `cleanup.js` + `media:cleanup` CLI, `collectHealth()` row | Done (`v2-phase-11-cloudinary`; **35/35 files, 568/568 tests**, build 4.92s) |
 | Phase 11C (v2) | `selectAttachmentUrl()` helper (`mediaDisplay.js`), `OfflineReadinessCard.jsx` mounted in `Settings.jsx`, client unit tests | Done (`v2-phase-11-cloudinary`; **37/37 files, 573/573 tests**, build 7.87s) |
+| Phase 11 Step 0 (v2) | Closed UI & broadcast gaps: `attachment.urls` + `altText <= 200` schema & `https://` URL validation, `toWire()` / `safe()` broadcast & API fields, `Composer.jsx` photo picker + `All Clear` toggle, `Receiver.jsx` tier-adaptive `<img>` / suppression notice + `ALL CLEAR` banner, Step 0 tests | Done (`v2-phase-11-cloudinary`; **39/39 files, 580/580 tests**, build 6.47s) |
 
 ---
 

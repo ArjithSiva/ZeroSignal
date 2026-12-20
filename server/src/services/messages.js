@@ -26,6 +26,23 @@ export function toWire(doc, supersedes = []) {
     supersedes,
     translations: plain(d.translations),
     signed: plain(d.signed),
+    isAllClear: Boolean(d.isAllClear),
+    resolvesAlertId: d.resolvesAlertId ? String(d.resolvesAlertId) : null,
+    attachment: d.attachment?.publicId
+      ? {
+          publicId: d.attachment.publicId,
+          urls: {
+            high: d.attachment.urls?.high ?? null,
+            low: d.attachment.urls?.low ?? null,
+          },
+          altText: d.attachment.altText ?? '',
+          bytes: d.attachment.bytes ?? 0,
+          mimeType: d.attachment.mimeType ?? '',
+          width: d.attachment.width ?? null,
+          height: d.attachment.height ?? null,
+          deletedAt: d.attachment.deletedAt ?? null,
+        }
+      : null,
   };
 }
 
@@ -109,9 +126,28 @@ export async function createEmergencyMessage({ input, user, ai, signer, realtime
   const older = await EmergencyMessage.find({ broadcastId: broadcast._id, category: input.category, supersededBy: { $exists: false }, expiresAt: { $gt: sentAt } }, { _id: 1 }).lean();
   const supersedes = older.map((o) => String(o._id));
 
+  const attachment = input.attachment?.publicId
+    ? {
+        publicId: input.attachment.publicId,
+        urls: {
+          high: input.attachment.urls?.high ?? null,
+          low: input.attachment.urls?.low ?? null,
+        },
+        altText: String(input.attachment.altText ?? '').slice(0, 200),
+        bytes: input.attachment.bytes ?? 0,
+        mimeType: input.attachment.mimeType ?? '',
+        width: input.attachment.width ?? null,
+        height: input.attachment.height ?? null,
+        deletedAt: null,
+      }
+    : undefined;
+
   const doc = await EmergencyMessage.create({
     _id, broadcastId: broadcast._id, createdBy: user.id, original: input.original, summary: input.summary, category: input.category, priority: input.priority,
     recommendedAction: input.recommendedAction, confidence: analysisRecord?.analysis.confidence ?? (input.presetKey ? findPreset(input.presetKey).confidence : 1), translations, zone, aiMeta, signed, sentAt, expiresAt,
+    isAllClear: Boolean(input.isAllClear),
+    ...(input.resolvesAlertId ? { resolvesAlertId: input.resolvesAlertId } : {}),
+    ...(attachment ? { attachment } : {}),
   });
   if (supersedes.length) await EmergencyMessage.updateMany({ _id: { $in: supersedes } }, { $set: { supersededBy: _id } });
 

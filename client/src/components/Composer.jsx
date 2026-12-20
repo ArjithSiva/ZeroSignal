@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { AlertOctagon, Bot, Loader2, Mic, MicOff, Pencil, Send, Sparkles, Wand2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertOctagon, Bot, CheckCircle2, ImagePlus, Loader2, Mic, MicOff, Pencil, Send, Sparkles, Wand2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { CATEGORIES, LANGUAGES, LANGUAGE_CODES, PRIORITIES, SCENARIOS, allScenarioMessages } from '@zerosignal/shared';
 import { api, errorMessage } from '../lib/api.js';
@@ -15,6 +15,8 @@ const ZONES = {
   madurai: ['Madurai, 20 km', { lat: 9.9252, lng: 78.1198, radiusKm: 20, label: 'Madurai' }],
 };
 const EXPIRY = [[15, '15 minutes'], [60, '1 hour'], [360, '6 hours'], [1440, '24 hours']];
+const MAX_ATTACHMENT_BYTES = 3.5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const field = 'rounded-lg border border-line bg-canvas px-3 py-2 text-sm outline-none focus:border-primary';
 
 /**
@@ -33,9 +35,75 @@ export default function Composer({ broadcast, disabled }) {
   const [expiry, setExpiry] = useState(60);
   const [zoneKey, setZoneKey] = useState('none');
   const [isAllClear, setIsAllClear] = useState(false);
+  const [attachment, setAttachment] = useState(null);
+  const [attachmentAlt, setAttachmentAlt] = useState('');
+  const [attachmentPreview, setAttachmentPreview] = useState(null);
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
+  const [attachmentWarning, setAttachmentWarning] = useState('');
+  const fileInputRef = useRef(null);
   const [recording, setRecording] = useState(false);
   const [recRef, setRecRef] = useState(null);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  useEffect(() => () => {
+    if (attachmentPreview) URL.revokeObjectURL(attachmentPreview);
+  }, [attachmentPreview]);
+
+  const clearAttachment = () => {
+    if (attachmentPreview) URL.revokeObjectURL(attachmentPreview);
+    setAttachment(null);
+    setAttachmentAlt('');
+    setAttachmentPreview(null);
+    setAttachmentWarning('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleAttachmentChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAttachmentWarning('');
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      setAttachmentWarning('Only JPEG, PNG, or WebP images are allowed.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      setAttachmentWarning('Image must be 3.5 MB or smaller.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    const previewUrl = URL.createObjectURL(file);
+    if (attachmentPreview) URL.revokeObjectURL(attachmentPreview);
+    setAttachmentPreview(previewUrl);
+    setAttachmentBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      if (attachmentAlt.trim()) fd.append('altText', attachmentAlt.trim().slice(0, 200));
+      const { data } = await api.post('/media/attachment', fd);
+      setAttachment({
+        publicId: data.publicId,
+        urls: data.urls ?? undefined,
+        altText: attachmentAlt.trim().slice(0, 200),
+        bytes: data.bytes ?? file.size,
+        mimeType: data.mimeType ?? file.type,
+        width: data.width ?? null,
+        height: data.height ?? null,
+      });
+    } catch (err) {
+      URL.revokeObjectURL(previewUrl);
+      setAttachmentPreview(null);
+      setAttachment(null);
+      if (err?.response?.status === 503) {
+        setAttachmentWarning('Media upload is unavailable right now. You can still send this alert without an image.');
+      } else {
+        setAttachmentWarning(errorMessage(err) || 'Upload failed. You can still send this alert without an image.');
+      }
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    } finally {
+      setAttachmentBusy(false);
+    }
+  };
 
   const toggleDictation = async () => {
     if (recording && recRef) {
@@ -89,6 +157,8 @@ export default function Composer({ broadcast, disabled }) {
     setStage('write');
     setAnalysis(null);
     setPresetKey(null);
+    setIsAllClear(false);
+    clearAttachment();
     setForm({ priority: 'NORMAL', category: 'OTHER', summary: '', recommendedAction: '' });
   };
 
@@ -130,6 +200,7 @@ export default function Composer({ broadcast, disabled }) {
         ...(analysis?.analysisId ? { analysisId: analysis.analysisId } : {}),
         ...(presetKey ? { presetKey } : { translateTo }),
         ...(isAllClear ? { isAllClear: true } : {}),
+        ...(attachment?.publicId ? { attachment: { ...attachment, altText: attachmentAlt.trim().slice(0, 200) } } : {}),
         ...(ZONES[zoneKey][1] ? { zone: ZONES[zoneKey][1] } : {}),
       };
       const { data } = await api.post('/emergency', body);
@@ -273,6 +344,78 @@ export default function Composer({ broadcast, disabled }) {
               <p className="mt-1 text-xs text-muted">If a translation cannot be produced safely (numbers must survive unchanged), that language is skipped and receivers get English.</p>
             </fieldset>
           )}
+
+          <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="composer-attachment" className="text-sm font-medium text-ink">
+                Attach hazard photo / map <span className="font-normal text-xs text-muted">(optional, JPEG/PNG/WebP ≤ 3.5 MB)</span>
+              </label>
+              <input
+                ref={fileInputRef}
+                id="composer-attachment"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={disabled || busy || attachmentBusy}
+                onChange={handleAttachmentChange}
+                className="sr-only"
+              />
+              <button
+                type="button"
+                disabled={disabled || busy || attachmentBusy}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-medium text-muted transition-colors hover:border-primary hover:text-primary disabled:opacity-40"
+              >
+                {attachmentBusy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ImagePlus size={14} aria-hidden />}
+                {attachmentBusy ? 'Uploading…' : attachment ? 'Replace image' : 'Choose image'}
+              </button>
+            </div>
+            {attachmentWarning && (
+              <p role="alert" className="text-xs text-warning">{attachmentWarning}</p>
+            )}
+            {attachmentPreview && (
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                <img
+                  src={attachmentPreview}
+                  alt={attachmentAlt.trim() || 'Attached hazard photo preview'}
+                  className="h-20 w-28 shrink-0 rounded-lg border border-line object-cover"
+                />
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <label className="flex flex-col gap-1 text-xs text-muted">
+                    Alt text (shown when images are suppressed on low-bandwidth links)
+                    <input
+                      type="text"
+                      value={attachmentAlt}
+                      maxLength={200}
+                      onChange={(e) => setAttachmentAlt(e.target.value)}
+                      placeholder="Describe the hazard or evacuation route"
+                      className={field}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={clearAttachment}
+                    className="inline-flex min-h-11 w-fit items-center gap-1 rounded-lg border border-line px-2.5 text-xs text-muted hover:border-critical hover:text-critical"
+                  >
+                    <X size={13} aria-hidden /> Remove image
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-line bg-surface/50 px-3 py-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              checked={isAllClear}
+              onChange={(e) => setIsAllClear(e.target.checked)}
+              className="size-4 accent-[var(--color-success)]"
+            />
+            <CheckCircle2 size={16} className={isAllClear ? 'text-success' : 'text-muted'} aria-hidden />
+            <span>
+              <strong className="font-medium">All Clear resolution</strong>
+              <span className="block text-xs text-muted">Marks this broadcast as resolved with a clear confirmation banner on receivers.</span>
+            </span>
+          </label>
 
           {crit && (
             <p className="flex items-start gap-2 rounded-lg border border-critical/50 bg-critical/10 p-2.5 text-sm text-critical">

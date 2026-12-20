@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Loader2, Radio, Volume2 } from 'lucide-react';
+import { CheckCircle2, ImageOff, Loader2, Radio, Volume2 } from 'lucide-react';
 import { LANGUAGES, LANGUAGE_CODES } from '@zerosignal/shared';
 import { toast } from 'sonner';
 import { Card, Empty, Pill, Spinner } from '../components/Badges.jsx';
@@ -138,6 +138,51 @@ function Live({ broadcastId }) {
           <Volume2 size={15} aria-hidden /> Read aloud
         </button>
       </div>
+      {latestAlert?.isAllClear && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-start gap-2.5 rounded-xl border border-success/50 bg-success/10 px-4 py-3 text-sm text-ink"
+        >
+          <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-success" aria-hidden />
+          <div>
+            <p className="font-display font-bold text-success">ALL CLEAR</p>
+            <p className="text-xs text-muted">This emergency alert has been resolved by the broadcaster.</p>
+          </div>
+        </div>
+      )}
+      {latestAlert?.attachment?.publicId && (
+        attachmentUrl ? (
+          <figure className="glass overflow-hidden rounded-xl border border-line p-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted">Hazard attachment</span>
+              {String(state.tier || '').toUpperCase() === '240P' && (
+                <Pill color="var(--color-warning)">Low-res (240p)</Pill>
+              )}
+            </div>
+            <img
+              src={attachmentUrl}
+              alt={latestAlert.attachment.altText || 'Hazard photo attachment'}
+              className="max-h-72 w-full rounded-lg border border-line object-cover"
+              loading="lazy"
+            />
+            {latestAlert.attachment.altText && (
+              <figcaption className="mt-2 text-xs text-muted">{latestAlert.attachment.altText}</figcaption>
+            )}
+          </figure>
+        ) : (
+          <div className="flex items-start gap-2.5 rounded-xl border border-line bg-surface/60 px-4 py-3 text-xs text-muted">
+            <ImageOff size={16} className="mt-0.5 shrink-0 text-muted" aria-hidden />
+            <div>
+              <p className="font-medium text-ink">
+                Image suppressed ({survivalMode ? 'Survival Mode' : String(state.tier || 'low bandwidth')})
+                {latestAlert.attachment.bytes > 0 ? ` · ~${Math.round(latestAlert.attachment.bytes / 1024)} KB saved` : ''}
+              </p>
+              {latestAlert.attachment.altText && <p className="mt-0.5">{latestAlert.attachment.altText}</p>}
+            </div>
+          </div>
+        )
+      )}
       {client && (
         <ResilienceBar
           broadcastId={broadcastId}

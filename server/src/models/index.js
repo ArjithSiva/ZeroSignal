@@ -114,7 +114,11 @@ const emergencyMessageSchema = new Schema(
     isAllClear: { type: Boolean, default: false },
     attachment: new Schema({
       publicId: { type: String, default: null },
-      altText: { type: String, default: '', maxlength: 240 },
+      urls: {
+        high: { type: String, default: null },
+        low: { type: String, default: null },
+      },
+      altText: { type: String, default: '', maxlength: 200 },
       bytes: { type: Number, default: 0 },
       mimeType: { type: String, default: '' },
       width: { type: Number, default: null },

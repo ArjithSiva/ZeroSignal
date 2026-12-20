@@ -13,6 +13,23 @@ const text = (min, max) => z.string().trim().min(min).max(max).transform((s) => 
 
 const analyzeBody = z.object({ text: text(10, 4000) });
 
+const isSafeHttpsUrl = (value) => {
+  if (!value) return true;
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  if (process.env.CLOUDINARY_CLOUD_NAME && parsed.hostname !== 'res.cloudinary.com') return false;
+  return true;
+};
+
+const safeUrlField = z.string().trim().max(500).refine(isSafeHttpsUrl, {
+  message: 'Attachment URL must use https:// (and res.cloudinary.com when Cloudinary is configured)',
+}).nullable().optional();
+
 const createBodySchema = z.object({
   broadcastId: objectId,
   original: text(10, 4000),
@@ -25,10 +42,14 @@ const createBodySchema = z.object({
   translateTo: z.array(z.enum(LANGUAGE_CODES)).max(4).optional(),
   expiresInMinutes: z.number().int().min(1).max(7 * 24 * 60).optional(),
   isAllClear: z.boolean().optional(),
-  resolvesAlertId: objectId.optional(),
+  resolvesAlertId: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), objectId.optional()),
   attachment: z.object({
     publicId: z.string().min(1).max(200),
-    altText: z.string().trim().max(240).optional(),
+    urls: z.object({
+      high: safeUrlField,
+      low: safeUrlField,
+    }).optional(),
+    altText: z.string().trim().max(200).optional(),
     bytes: z.number().int().min(0).optional(),
     mimeType: z.string().max(80).optional(),
     width: z.number().int().positive().nullable().optional(),
@@ -41,6 +62,23 @@ const safe = (m) => ({
   id: String(m._id), broadcastId: String(m.broadcastId), priority: m.priority, category: m.category, summary: m.summary, recommendedAction: m.recommendedAction, confidence: m.confidence, original: m.original,
   translations: m.translations instanceof Map ? Object.fromEntries(m.translations) : m.translations, zone: m.zone?.lat != null ? m.zone : null, aiMeta: m.aiMeta, signed: m.signed instanceof Map ? Object.fromEntries(m.signed) : m.signed,
   sentAt: m.sentAt, expiresAt: m.expiresAt, supersededBy: m.supersededBy ? String(m.supersededBy) : null,
+  isAllClear: Boolean(m.isAllClear),
+  resolvesAlertId: m.resolvesAlertId ? String(m.resolvesAlertId) : null,
+  attachment: m.attachment?.publicId
+    ? {
+        publicId: m.attachment.publicId,
+        urls: {
+          high: m.attachment.urls?.high ?? null,
+          low: m.attachment.urls?.low ?? null,
+        },
+        altText: m.attachment.altText ?? '',
+        bytes: m.attachment.bytes ?? 0,
+        mimeType: m.attachment.mimeType ?? '',
+        width: m.attachment.width ?? null,
+        height: m.attachment.height ?? null,
+        deletedAt: m.attachment.deletedAt ?? null,
+      }
+    : null,
 });
 
 export function emergencyRoutes({ ai, signer, realtime, analysisCache, limiters, audit = () => {} }) {
@@ -69,20 +107,18 @@ export function emergencyRoutes({ ai, signer, realtime, analysisCache, limiters,
     asyncHandler(async (req, res) => {
       const analysisRecord = req.body.analysisId ? analysisCache.get(req.body.analysisId, req.user.id) : null;
       if (req.body.analysisId && !analysisRecord) throw badRequest('That analysis has expired — analyse the message again');
-      const out = await createEmergencyMessage({ input: req.body, user: req.user, ai, signer, realtime, analysisRecord });
-      const msgObj = safe(out.message);
       const cld = req.app.locals.cloudinary;
-      if (req.body.attachment?.publicId) {
-        const high = cld?.buildTierImageUrl?.(req.body.attachment.publicId, '720p') ?? null;
-        const low = cld?.buildTierImageUrl?.(req.body.attachment.publicId, '240p') ?? null;
-        msgObj.attachment = {
-          ...req.body.attachment,
-          deletedAt: null,
+      const input = { ...req.body };
+      if (input.attachment?.publicId) {
+        const high = input.attachment.urls?.high ?? cld?.buildTierImageUrl?.(input.attachment.publicId, '720p') ?? null;
+        const low = input.attachment.urls?.low ?? cld?.buildTierImageUrl?.(input.attachment.publicId, '240p') ?? null;
+        input.attachment = {
+          ...input.attachment,
           urls: { high, low },
         };
       }
-      if (req.body.isAllClear) msgObj.isAllClear = true;
-      if (req.body.resolvesAlertId) msgObj.resolvesAlertId = req.body.resolvesAlertId;
+      const out = await createEmergencyMessage({ input, user: req.user, ai, signer, realtime, analysisRecord });
+      const msgObj = safe(out.message);
       if (out.message?.priority === 'CRITICAL' && req.app.locals.mailer) {
         dispatchCriticalDigestAsync({
           mailer: req.app.locals.mailer,
