@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -20,6 +21,8 @@ import { createHasher } from './services/auth/passwords.js';
 import { createMailer } from './services/auth/mailer.js';
 import { createRedisCache } from './services/cache/redis.js';
 import { createBhashiniClient } from './services/bhashini.js';
+import { createCloudinaryService } from './services/media/cloudinary.js';
+import { purgeExpiredCloudinaryMedia } from './services/media/cleanup.js';
 
 /**
  * Express app factory. Dependencies are injected so tests can run the real middleware stack
@@ -34,6 +37,7 @@ export function createApp({
   realtime,
   cache = createRedisCache(config.redis),
   bhashini = createBhashiniClient(config.bhashini, { cache }),
+  cloudinary = createCloudinaryService(config.cloudinary),
   limiters = createLimiters(config.rateLimit, cache),
   repos = createMongoAccountRepos(),
   mailer = createMailer(config.mail),
@@ -45,6 +49,7 @@ export function createApp({
 
   app.locals.config = config;
   app.locals.mailer = mailer;
+  app.locals.cloudinary = cloudinary;
   app.locals.audit = (type, req, extra = {}) => repos.audit.record({ type, at: Date.now(), ip: req.ip ?? null, userAgent: req.get?.('user-agent') ?? null, actorId: req.user?.id ?? null, targetId: extra.targetId ?? null, meta: extra.meta ?? null }).catch(() => {});
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -85,11 +90,32 @@ export function createApp({
   app.use('/api/media', mediaRoutes({ media, audit: (type, req, extra) => app.locals.audit(type, req, extra) }));
   app.use('/media/hls', hlsStaticRoute({ media, config }));
   app.use('/api/emergency', emergencyRoutes({ ai, signer, realtime, analysisCache, limiters, audit: (t, req, x) => app.locals.audit(t, req, x) }));
-  app.use('/api/ai', aiRoutes({ ai, limiters, bhashini }));
+  app.use('/api/ai', aiRoutes({ ai, limiters, bhashini, cloudinary }));
   app.use('/api/alerts', alertRoutes({ signer }));
   app.use('/api/network', networkRoutes());
   app.use('/api/analytics', analyticsRoutes());
-  app.use('/api/admin', adminRoutes({ config, ai, realtime, startedAt, limiters, accounts, repos, media, cache }));
+  app.use('/api/admin', adminRoutes({ config, ai, realtime, startedAt, limiters, accounts, repos, media, cache, cloudinary }));
+
+  // Vercel Cron 30-day Cloudinary media cleanup — timing-safe Bearer auth, fail closed.
+  const cronCleanupHandler = async (req, res) => {
+    const secret = config.cronSecret || '';
+    if (!secret) return res.status(503).json({ error: 'CRON_SECRET not configured.' });
+    const header = String(req.get('authorization') || '');
+    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+    const a = Buffer.from(token);
+    const b = Buffer.from(secret);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return res.status(401).json({ error: 'Unauthorized.' });
+    }
+    try {
+      const result = await purgeExpiredCloudinaryMedia({ cloudinary });
+      return res.json(result);
+    } catch (err) {
+      return res.status(500).json({ error: err.message || 'Cleanup failed.' });
+    }
+  };
+  app.get('/api/cron/cleanup-media', cronCleanupHandler);
+  app.post('/api/cron/cleanup-media', cronCleanupHandler);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

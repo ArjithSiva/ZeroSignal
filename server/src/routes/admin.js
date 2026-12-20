@@ -7,6 +7,7 @@ import { objectId, validate } from '../middleware/validate.js';
 import { aiStats } from '../services/analytics.js';
 import { asyncHandler } from '../utils/errors.js';
 import { sanitizeText } from '../utils/sanitize.js';
+import { purgeExpiredCloudinaryMedia } from '../services/media/cleanup.js';
 
 const DB_STATES = { 0: 'down', 1: 'up', 2: 'connecting', 3: 'disconnecting' };
 
@@ -83,13 +84,18 @@ export async function collectHealth({ config, ai, realtime, startedAt, media, ca
   return buildHealth(dbState);
 }
 
-export function adminRoutes({ config, ai, realtime, startedAt, limiters, accounts, repos, media, cache }) {
+export function adminRoutes({ config, ai, realtime, startedAt, limiters, accounts, repos, media, cache, cloudinary }) {
   const r = Router();
   r.use(authenticate, requireRole('admin'));
   const ctxOf = (req) => ({ ip: req.ip, userAgent: req.get('user-agent') ?? null });
   const ROLE = z.enum(['admin', 'broadcaster', 'receiver']);
 
   r.get('/health', asyncHandler(async (_req, res) => res.json(await collectHealth({ config, ai, realtime, startedAt, media, cache }))));
+
+  r.post('/media/cleanup', asyncHandler(async (_req, res) => {
+    const out = await purgeExpiredCloudinaryMedia({ cloudinary });
+    res.json({ deletedCount: out.deleted, freedBytes: out.freedBytes, failedCount: out.failed, checked: out.checked });
+  }));
 
   r.get(
     '/users',

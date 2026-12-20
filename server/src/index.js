@@ -8,6 +8,7 @@ import { createGroqClient } from './services/groq.js';
 import { createGeminiClient } from './services/gemini.js';
 import { createRedisCache } from './services/cache/redis.js';
 import { createBhashiniClient } from './services/bhashini.js';
+import { createCloudinaryService } from './services/media/cloudinary.js';
 import { getSigner } from './services/signing.js';
 import { createMongoStore } from './services/store.js';
 import { createMediaService } from './services/media/index.js';
@@ -48,7 +49,8 @@ const realtime = createRealtime({ io, store: createMongoStore(), cache });
 realtime.attach();
 
 const media = createMediaService({ config });
-const app = createApp({ config, ai, signer, realtime, media, cache, bhashini });
+const cloudinary = createCloudinaryService(config.cloudinary);
+const app = createApp({ config, ai, signer, realtime, media, cache, bhashini, cloudinary });
 httpServer.on('request', app);
 
 // The server starts listening immediately, even if MongoDB is slow or down: /api/health reports

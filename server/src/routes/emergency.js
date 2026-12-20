@@ -24,6 +24,16 @@ const createBodySchema = z.object({
   presetKey: z.string().regex(/^[a-z0-9-]{3,40}$/).optional(),
   translateTo: z.array(z.enum(LANGUAGE_CODES)).max(4).optional(),
   expiresInMinutes: z.number().int().min(1).max(7 * 24 * 60).optional(),
+  isAllClear: z.boolean().optional(),
+  resolvesAlertId: objectId.optional(),
+  attachment: z.object({
+    publicId: z.string().min(1).max(200),
+    altText: z.string().trim().max(240).optional(),
+    bytes: z.number().int().min(0).optional(),
+    mimeType: z.string().max(80).optional(),
+    width: z.number().int().positive().nullable().optional(),
+    height: z.number().int().positive().nullable().optional(),
+  }).optional(),
   zone: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), radiusKm: z.number().min(0.1).max(2000), label: z.string().trim().max(80).optional() }).optional(),
 });
 

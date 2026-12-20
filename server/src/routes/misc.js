@@ -12,7 +12,7 @@ import { sanitizeText } from '../utils/sanitize.js';
 const text = (min, max) => z.string().trim().min(min).max(max).transform((s) => sanitizeText(s, max)).pipe(z.string().min(min));
 
 // ───────────────────────── AI ─────────────────────────
-export function aiRoutes({ ai, limiters, bhashini = null }) {
+export function aiRoutes({ ai, limiters, bhashini = null, cloudinary = null }) {
   const r = Router();
   r.use(authenticate);
 
@@ -44,6 +44,21 @@ export function aiRoutes({ ai, limiters, bhashini = null }) {
       }
       try {
         const result = await bhashini.synthesizeSpeech(req.body);
+        if (cloudinary?.configured && result?.audioBase64) {
+          try {
+            const buf = Buffer.from(result.audioBase64, 'base64');
+            const hashKey = `${req.body.lang}-${req.body.text.length}-${buf.length}`;
+            const uploaded = await cloudinary.uploadTtsAudio({ buffer: buf, hashKey, lang: req.body.lang });
+            return res.json({
+              audioUrl: uploaded.audioUrl,
+              mimeType: uploaded.mimeType,
+              provider: 'bhashini',
+              cached: Boolean(result.cached),
+            });
+          } catch {
+            /* fall back to inline audioBase64 */
+          }
+        }
         return res.json(result);
       } catch {
         return res.json({ unavailable: true, fallback: 'webspeech', provider: 'webspeech' });
