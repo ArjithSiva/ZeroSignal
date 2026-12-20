@@ -1,18 +1,75 @@
 import { useEffect, useState } from 'react';
-import { Download, MonitorDown, Share, WifiOff, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Download, MonitorDown, Share, Smartphone, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { pwaInstallStore, registerServiceWorker, usePwaInstall } from '../lib/pwa.js';
+import {
+  isStandalone,
+  pwaInstallStore,
+  registerServiceWorker,
+  subscribeDisplayModeChange,
+  usePwaInstall,
+} from '../lib/pwa.js';
 import { tint } from '../lib/theme.js';
+
+function isMotionDisabled() {
+  if (typeof document !== 'undefined' && document.documentElement?.dataset?.survival === 'on') {
+    return true;
+  }
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    return true;
+  }
+  return false;
+}
+
+const GUIDE_CONTENT = {
+  'ios-safari': {
+    title: 'Install ZeroSignal on iOS',
+    icon: Share,
+    steps: [
+      'Tap the Share button in Safari’s toolbar.',
+      'Scroll down and choose Add to Home Screen.',
+      'Tap Add to keep verified alerts available offline.',
+    ],
+  },
+  'android-chromium': {
+    title: 'Install ZeroSignal on Android',
+    icon: Smartphone,
+    steps: [
+      'Tap the browser menu (⋮) in the top-right corner.',
+      'Select Install app or Add to Home screen.',
+      'Confirm Install to launch ZeroSignal full-screen with offline alerts.',
+    ],
+  },
+  'mobile-other': {
+    title: 'Install ZeroSignal on Mobile',
+    icon: Smartphone,
+    steps: [
+      'Open your browser menu.',
+      'Look for Install app or Add to Home Screen.',
+      'Confirm to pin ZeroSignal for quick offline access.',
+    ],
+  },
+  desktop: {
+    title: 'Install ZeroSignal',
+    icon: MonitorDown,
+    steps: [
+      'Open your browser menu (⋮) or click the install icon in the address bar.',
+      'Select Install ZeroSignal or Add to Home Screen.',
+      'Keep verified alerts available offline even when the network drops.',
+    ],
+  },
+};
 
 export default function PwaManager() {
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const {
+    isInstalled,
+    platform,
+    guideOpen,
     canOfferFloatingBanner,
-    showIosGuide,
-    showDesktopHint,
-    promptInstall,
+    triggerInstall,
     dismissBanner,
-    closeModals,
+    closeGuide,
   } = usePwaInstall();
 
   useEffect(() => {
@@ -27,6 +84,8 @@ export default function PwaManager() {
   }, []);
 
   useEffect(() => {
+    if (isStandalone()) pwaInstallStore.markInstalled();
+    const unsubMedia = subscribeDisplayModeChange(() => pwaInstallStore.markInstalled());
     const onPrompt = (e) => {
       e.preventDefault();
       pwaInstallStore.setInstallEvent(e);
@@ -37,6 +96,7 @@ export default function PwaManager() {
     window.addEventListener('beforeinstallprompt', onPrompt);
     window.addEventListener('appinstalled', onInstalled);
     return () => {
+      unsubMedia();
       window.removeEventListener('beforeinstallprompt', onPrompt);
       window.removeEventListener('appinstalled', onInstalled);
     };
@@ -59,13 +119,17 @@ export default function PwaManager() {
   }, []);
 
   useEffect(() => {
-    if (!showIosGuide && !showDesktopHint) return undefined;
+    if (!guideOpen) return undefined;
     const onKey = (e) => {
-      if (e.key === 'Escape') closeModals();
+      if (e.key === 'Escape') closeGuide();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showIosGuide, showDesktopHint, closeModals]);
+  }, [guideOpen, closeGuide]);
+
+  const guide = GUIDE_CONTENT[platform] ?? GUIDE_CONTENT.desktop;
+  const GuideIcon = guide.icon;
+  const reduced = isMotionDisabled();
 
   return (
     <>
@@ -81,7 +145,7 @@ export default function PwaManager() {
         </div>
       )}
 
-      {canOfferFloatingBanner && (
+      {!isInstalled && canOfferFloatingBanner && (
         <aside
           aria-label="Install ZeroSignal"
           className="no-print glass fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 right-4 z-40 flex items-center gap-3 rounded-2xl border-primary/35 p-3 shadow-lg sm:left-auto sm:max-w-sm md:bottom-4"
@@ -99,7 +163,7 @@ export default function PwaManager() {
           </div>
           <button
             type="button"
-            onClick={promptInstall}
+            onClick={triggerInstall}
             className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3.5 text-xs font-display font-bold text-on-primary transition hover:brightness-110"
           >
             Install
@@ -115,79 +179,53 @@ export default function PwaManager() {
         </aside>
       )}
 
-      {showIosGuide && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ios-install-title"
-          className="no-print fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center"
-          style={{ background: 'var(--scrim)' }}
-          onClick={closeModals}
-        >
-          <div
-            className="glass max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl p-5"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {!isInstalled && guideOpen && (
+          <motion.div
+            key="pwa-install-guide"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pwa-install-guide-title"
+            className="no-print fixed inset-0 z-50 flex items-end justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:items-center"
+            style={{ background: 'var(--scrim)' }}
+            initial={reduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduced ? undefined : { opacity: 0 }}
+            transition={reduced ? { duration: 0 } : { duration: 0.16 }}
+            onClick={closeGuide}
           >
-            <div className="flex items-start justify-between gap-2">
-              <h2 id="ios-install-title" className="font-display text-lg font-bold text-ink">
-                Install ZeroSignal on iOS
-              </h2>
-              <button
-                type="button"
-                onClick={closeModals}
-                aria-label="Close iOS install instructions"
-                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-ink"
-              >
-                <X size={16} aria-hidden />
-              </button>
-            </div>
-            <ol className="mt-3 space-y-2 text-sm text-muted">
-              <li>
-                1. Tap the <Share className="mx-0.5 inline size-4 align-text-bottom text-primary" aria-hidden /> <strong className="text-ink">Share</strong> button in Safari’s toolbar.
-              </li>
-              <li>
-                2. Scroll down and tap <strong className="text-ink">Add to Home Screen</strong>.
-              </li>
-              <li>
-                3. Tap <strong className="text-ink">Add</strong> to keep ZeroSignal available offline.
-              </li>
-            </ol>
-          </div>
-        </div>
-      )}
-
-      {showDesktopHint && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="desktop-install-title"
-          className="no-print fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center"
-          style={{ background: 'var(--scrim)' }}
-          onClick={closeModals}
-        >
-          <div
-            className="glass max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl p-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <h2 id="desktop-install-title" className="flex items-center gap-2 font-display text-lg font-bold text-ink">
-                <MonitorDown size={18} className="shrink-0 text-primary" aria-hidden /> Install ZeroSignal
-              </h2>
-              <button
-                type="button"
-                onClick={closeModals}
-                aria-label="Close install instructions"
-                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-ink"
-              >
-                <X size={16} aria-hidden />
-              </button>
-            </div>
-            <p className="mt-3 text-sm leading-relaxed text-muted">
-              Open your browser menu (<strong className="text-ink">⋮</strong> or address bar icon) and select <strong className="text-ink">Install ZeroSignal</strong> or <strong className="text-ink">Add to Home Screen</strong> to keep verified alerts available offline.
-            </p>
-          </div>
-        </div>
-      )}
+            <motion.div
+              className="glass max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl p-5"
+              initial={reduced ? false : { y: 28, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={reduced ? undefined : { y: 20, opacity: 0 }}
+              transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <h2 id="pwa-install-guide-title" className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+                  <GuideIcon size={18} className="shrink-0 text-primary" aria-hidden /> {guide.title}
+                </h2>
+                <button
+                  type="button"
+                  onClick={closeGuide}
+                  aria-label="Close install instructions"
+                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-raised hover:text-ink"
+                >
+                  <X size={16} aria-hidden />
+                </button>
+              </div>
+              <ol className="mt-3 space-y-2.5 text-sm leading-relaxed text-muted">
+                {guide.steps.map((step, i) => (
+                  <li key={step}>
+                    <span className="font-semibold text-ink">{i + 1}.</span> {step}
+                  </li>
+                ))}
+              </ol>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

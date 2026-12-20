@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * PWA helpers: standalone detection, iOS Safari detection, runtime cache purge on logout,
+ * PWA helpers: standalone/fullscreen detection, platform detection, runtime cache purge on logout,
  * prompt-based service worker registration, and shared install-prompt state.
  */
 export const INSTALL_DISMISS_KEY = 'zerosignal.pwaInstallDismissed';
@@ -10,6 +10,7 @@ export function isStandalone(win = globalThis.window, nav = globalThis.navigator
   if (!win) return false;
   try {
     if (win.matchMedia?.('(display-mode: standalone)').matches) return true;
+    if (win.matchMedia?.('(display-mode: fullscreen)').matches) return true;
   } catch {
     /* ignore */
   }
@@ -25,6 +26,52 @@ export function isIosSafari(nav = globalThis.navigator) {
   return isIos && isSafari && !isOtherBrowser;
 }
 
+/**
+ * Classify the current browser platform for tailored install guidance.
+ * @returns {'ios-safari' | 'android-chromium' | 'mobile-other' | 'desktop'}
+ */
+export function detectPlatform(nav = globalThis.navigator) {
+  if (isIosSafari(nav)) return 'ios-safari';
+  const ua = nav?.userAgent ?? '';
+  const isAndroid = /Android/i.test(ua);
+  const isChromium = /Chrome|Chromium|EdgA|SamsungBrowser|Brave/i.test(ua) && !/Firefox/i.test(ua);
+  if (isAndroid && isChromium) return 'android-chromium';
+  if (/Mobi|Android|iPhone|iPad|iPod/i.test(ua)) return 'mobile-other';
+  return 'desktop';
+}
+
+/**
+ * Subscribe to `display-mode: standalone` / `fullscreen` changes.
+ * Guarded for jsdom and older Safari (`addListener` fallback).
+ */
+export function subscribeDisplayModeChange(onInstalled, win = globalThis.window) {
+  if (!win?.matchMedia) return () => {};
+  const queries = ['(display-mode: standalone)', '(display-mode: fullscreen)'];
+  const cleanups = [];
+  for (const q of queries) {
+    let mql;
+    try {
+      mql = win.matchMedia(q);
+    } catch {
+      continue;
+    }
+    if (!mql) continue;
+    const handler = (e) => {
+      if (e?.matches) onInstalled?.();
+    };
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', handler);
+      cleanups.push(() => mql.removeEventListener('change', handler));
+    } else if (typeof mql.addListener === 'function') {
+      mql.addListener(handler);
+      cleanups.push(() => mql.removeListener(handler));
+    }
+  }
+  return () => {
+    for (const fn of cleanups) fn();
+  };
+}
+
 function readDismissed(storage) {
   try {
     return storage?.getItem(INSTALL_DISMISS_KEY) === '1';
@@ -34,19 +81,22 @@ function readDismissed(storage) {
 }
 
 /**
- * Create a lightweight reactive store for PWA install state shared between
- * PwaManager (floating pill + install modals) and Landing (Hero Install button).
+ * Create a lightweight reactive store for PWA install state shared across
+ * PwaManager, Landing, LandingNav, and Layout.
  */
 export function createPwaInstallStore({
   standalone = isStandalone(),
   iosSafari = isIosSafari(),
+  platform = iosSafari ? 'ios-safari' : detectPlatform(),
   storage = typeof globalThis.localStorage !== 'undefined' ? globalThis.localStorage : undefined,
 } = {}) {
   let state = {
     installEvent: null,
     installed: Boolean(standalone),
     iosSafari: Boolean(iosSafari),
+    platform,
     dismissed: readDismissed(storage),
+    guideOpen: false,
     showIosGuide: false,
     showDesktopHint: false,
   };
@@ -67,27 +117,61 @@ export function createPwaInstallStore({
   };
 
   const setInstallEvent = (event) => patch({ installEvent: event });
+  const setPlatform = (nextPlatform) =>
+    patch({ platform: nextPlatform, iosSafari: nextPlatform === 'ios-safari' });
   const markInstalled = () =>
-    patch({ installEvent: null, installed: true, showIosGuide: false, showDesktopHint: false });
+    patch({
+      installEvent: null,
+      installed: true,
+      guideOpen: false,
+      showIosGuide: false,
+      showDesktopHint: false,
+    });
+  const resetForTests = ({
+    installed = false,
+    nextPlatform = 'desktop',
+    dismissed = false,
+    installEvent = null,
+  } = {}) =>
+    patch({
+      installed: Boolean(installed),
+      platform: nextPlatform,
+      iosSafari: nextPlatform === 'ios-safari',
+      dismissed: Boolean(dismissed),
+      installEvent,
+      guideOpen: false,
+      showIosGuide: false,
+      showDesktopHint: false,
+    });
+  const openGuide = () => {
+    if (state.installed) return;
+    patch({
+      guideOpen: true,
+      showIosGuide: state.platform === 'ios-safari',
+      showDesktopHint: state.platform !== 'ios-safari',
+    });
+  };
+  const closeGuide = () => patch({ guideOpen: false, showIosGuide: false, showDesktopHint: false });
   const dismissBanner = () => {
     try {
       storage?.setItem(INSTALL_DISMISS_KEY, '1');
     } catch {
       /* ignore storage errors */
     }
-    patch({ dismissed: true, showIosGuide: false });
+    patch({ dismissed: true, guideOpen: false, showIosGuide: false });
   };
-  const closeModals = () => patch({ showIosGuide: false, showDesktopHint: false });
+  const closeModals = closeGuide;
 
-  const promptInstall = async () => {
+  const triggerInstall = async () => {
     if (state.installed) return 'installed';
     if (state.installEvent) {
       const ev = state.installEvent;
-      ev.prompt();
+      patch({ installEvent: null });
       try {
+        await ev.prompt();
         const res = await ev.userChoice;
         if (res?.outcome === 'accepted') {
-          patch({ installEvent: null });
+          markInstalled();
           return 'accepted';
         }
         return 'dismissed';
@@ -95,22 +179,23 @@ export function createPwaInstallStore({
         return 'error';
       }
     }
-    if (state.iosSafari) {
-      patch({ showIosGuide: true, showDesktopHint: false });
-      return 'ios-guide';
-    }
-    patch({ showDesktopHint: true, showIosGuide: false });
-    return 'desktop-hint';
+    openGuide();
+    return state.platform === 'ios-safari' ? 'ios-guide' : 'desktop-hint';
   };
 
   return {
     getSnapshot,
     subscribe,
     setInstallEvent,
+    setPlatform,
     markInstalled,
+    resetForTests,
+    openGuide,
+    closeGuide,
     dismissBanner,
     closeModals,
-    promptInstall,
+    triggerInstall,
+    promptInstall: triggerInstall,
   };
 }
 
@@ -123,11 +208,18 @@ export function usePwaInstall() {
     pwaInstallStore.getSnapshot,
     pwaInstallStore.getSnapshot,
   );
+  const isInstalled = snap.installed;
+  const canNativePrompt = Boolean(snap.installEvent);
   return {
     ...snap,
-    canOfferFloatingBanner: !snap.installed && !snap.dismissed && (Boolean(snap.installEvent) || snap.iosSafari),
-    canShowInstallButton: !snap.installed,
-    promptInstall: pwaInstallStore.promptInstall,
+    isInstalled,
+    canNativePrompt,
+    canOfferFloatingBanner: !isInstalled && !snap.dismissed && (canNativePrompt || snap.iosSafari),
+    canShowInstallButton: !isInstalled,
+    openGuide: pwaInstallStore.openGuide,
+    closeGuide: pwaInstallStore.closeGuide,
+    triggerInstall: pwaInstallStore.triggerInstall,
+    promptInstall: pwaInstallStore.triggerInstall,
     dismissBanner: pwaInstallStore.dismissBanner,
     closeModals: pwaInstallStore.closeModals,
   };

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { Download, Menu, X } from 'lucide-react';
 import Logo from '../Logo.jsx';
 import ThemeToggle from '../ThemeToggle.jsx';
 import { homeFor, useAuth } from '../../context/AuthContext.jsx';
+import { usePwaInstall } from '../../lib/pwa.js';
 
 const LINKS = [
   ['/sandbox', 'Try Demo'],
@@ -17,6 +18,7 @@ const LINKS = [
 
 export default function LandingNav() {
   const { user } = useAuth();
+  const { isInstalled, triggerInstall } = usePwaInstall();
   const [open, setOpen] = useState(false);
 
   return (
@@ -59,7 +61,17 @@ export default function LandingNav() {
           )}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {!isInstalled && (
+            <button
+              type="button"
+              onClick={triggerInstall}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-xs font-semibold text-primary transition hover:bg-primary/15 lg:hidden"
+            >
+              <Download size={14} aria-hidden />
+              <span>Install</span>
+            </button>
+          )}
           <ThemeToggle />
           {user ? (
             <Link

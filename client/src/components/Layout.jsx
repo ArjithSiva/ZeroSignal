@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Accessibility, BarChart3, Keyboard, LayoutDashboard, LogOut, Menu, PlayCircle, Settings, Shield, Smartphone, X } from 'lucide-react';
+import { Accessibility, BarChart3, Download, Keyboard, LayoutDashboard, LogOut, Menu, PlayCircle, Settings, Shield, Smartphone, X } from 'lucide-react';
 import { SPRING_PILL, pageVariants } from '../lib/motion.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { setPref, usePrefs } from '../lib/prefs.js';
+import { usePwaInstall } from '../lib/pwa.js';
 import { closeSocket, socketEvents } from '../lib/socket.js';
 import { tint } from '../lib/theme.js';
 import ThemeToggle from './ThemeToggle.jsx';
@@ -70,6 +71,7 @@ function RelayStatusBanner() {
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const { isInstalled, triggerInstall } = usePwaInstall();
   const prefs = usePrefs();
   const nav = useNavigate();
   const location = useLocation();
@@ -136,6 +138,16 @@ export default function Layout() {
             ))}
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {!isInstalled && (
+              <button
+                type="button"
+                onClick={triggerInstall}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-xs font-semibold text-primary transition hover:bg-primary/15 md:hidden"
+              >
+                <Download size={14} aria-hidden />
+                <span>Install</span>
+              </button>
+            )}
             <ThemeToggle />
             <button type="button" aria-pressed={prefs.a11y} onClick={() => setPref({ a11y: !prefs.a11y })} className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium ${prefs.a11y ? 'border-primary text-primary' : 'border-line text-muted hover:text-ink'}`} title="Larger text and high contrast">
               <Accessibility size={15} aria-hidden /> <span className="hidden sm:inline">Easy read</span>

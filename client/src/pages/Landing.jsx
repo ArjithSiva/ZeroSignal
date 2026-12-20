@@ -31,7 +31,7 @@ function useSweep() {
 
 export default function Landing() {
   const { user } = useAuth();
-  const { canShowInstallButton, promptInstall } = usePwaInstall();
+  const { isInstalled, triggerInstall } = usePwaInstall();
   const kbps = useSweep();
   const shown = kbps <= 0 ? 'CACHED' : computeBandwidthTier(kbps, DEFAULT_CONFIG);
 
@@ -62,16 +62,30 @@ export default function Landing() {
               >
                 {user ? 'Go to Dashboard' : 'Sign in'} <ArrowRight size={16} aria-hidden />
               </Link>
-              {canShowInstallButton && (
+              {!isInstalled && (
                 <button
                   type="button"
-                  onClick={promptInstall}
+                  onClick={triggerInstall}
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface/70 px-5 py-3 font-medium text-ink transition-colors hover:border-primary hover:text-primary"
                 >
                   <Download size={16} aria-hidden /> Install app
                 </button>
               )}
             </div>
+            {!isInstalled && (
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface/60 px-4 py-3 text-xs text-muted">
+                <span>
+                  <strong className="font-medium text-ink">Ready for dead zones:</strong> Install ZeroSignal for offline verified alerts &amp; low-battery Survival Mode.
+                </span>
+                <button
+                  type="button"
+                  onClick={triggerInstall}
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 font-medium text-primary transition hover:bg-primary/15"
+                >
+                  <Download size={14} aria-hidden /> Get app
+                </button>
+              </div>
+            )}
           </div>
 
           <figure
