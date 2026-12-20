@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { CATEGORIES, LANGUAGE_CODES, PRIORITIES } from '@zerosignal/shared';
-import { EmergencyMessage } from '../models/index.js';
+import { EmergencyMessage, User } from '../models/index.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { idParam, objectId, validate } from '../middleware/validate.js';
 import { createEmergencyMessage, translateExisting } from '../services/messages.js';
+import { dispatchCriticalDigestAsync } from '../services/mail/digest.js';
 import { asyncHandler, badRequest, notFound } from '../utils/errors.js';
 import { sanitizeText } from '../utils/sanitize.js';
 
@@ -59,6 +60,14 @@ export function emergencyRoutes({ ai, signer, realtime, analysisCache, limiters,
       const analysisRecord = req.body.analysisId ? analysisCache.get(req.body.analysisId, req.user.id) : null;
       if (req.body.analysisId && !analysisRecord) throw badRequest('That analysis has expired — analyse the message again');
       const out = await createEmergencyMessage({ input: req.body, user: req.user, ai, signer, realtime, analysisRecord });
+      if (out.message?.priority === 'CRITICAL' && req.app.locals.mailer) {
+        dispatchCriticalDigestAsync({
+          mailer: req.app.locals.mailer,
+          users: User,
+          alert: out.message,
+          appUrl: req.app.locals.config?.appBaseUrl || '',
+        });
+      }
       audit('ALERT_SENT', req, { targetId: String(out.message.id ?? out.message._id), meta: { broadcastId: String(out.message.broadcastId), priority: out.message.priority, category: out.message.category, supersedes: out.supersedes?.length ?? 0 } });
       res.status(201).json({ message: safe(out.message), dispatch: out.dispatch, translationStatus: out.translationStatus, supersedes: out.supersedes });
     }),

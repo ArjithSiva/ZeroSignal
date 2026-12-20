@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { AlertOctagon, Bot, Loader2, Pencil, Send, Sparkles, Wand2 } from 'lucide-react';
+import { AlertOctagon, Bot, Loader2, Mic, MicOff, Pencil, Send, Sparkles, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { CATEGORIES, LANGUAGES, LANGUAGE_CODES, PRIORITIES, SCENARIOS, allScenarioMessages } from '@zerosignal/shared';
 import { api, errorMessage } from '../lib/api.js';
+import { encodeWav16k } from '../lib/audio.js';
 import { CATEGORY_LABEL } from '../lib/ui.js';
 import { Pill, PriorityBadge } from './Badges.jsx';
 import Select from './Select.jsx';
@@ -31,7 +32,56 @@ export default function Composer({ broadcast, disabled }) {
   const [translateTo, setTranslateTo] = useState(['ta', 'hi', 'te']);
   const [expiry, setExpiry] = useState(60);
   const [zoneKey, setZoneKey] = useState('none');
+  const [recording, setRecording] = useState(false);
+  const [recRef, setRecRef] = useState(null);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  const toggleDictation = async () => {
+    if (recording && recRef) {
+      recRef.stop();
+      setRecording(false);
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined') {
+      toast.warning('Microphone dictation is not supported in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = new AudioContext();
+      const source = ctx.createMediaStreamSource(stream);
+      const chunks = [];
+      const proc = ctx.createScriptProcessor(4096, 1, 1);
+      proc.onaudioprocess = (e) => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+      source.connect(proc);
+      proc.connect(ctx.destination);
+      const stop = async () => {
+        clearTimeout(timer);
+        proc.disconnect();
+        source.disconnect();
+        stream.getTracks().forEach((t) => t.stop());
+        const total = chunks.reduce((acc, c) => acc + c.length, 0);
+        const merged = new Float32Array(total);
+        let pos = 0;
+        for (const c of chunks) { merged.set(c, pos); pos += c.length; }
+        const audioBase64 = encodeWav16k(merged, ctx.sampleRate);
+        ctx.close().catch(() => {});
+        setRecRef(null);
+        try {
+          const { data } = await api.post('/ai/asr', { audioBase64, lang: 'en' });
+          if (data?.transcript) setRaw((prev) => `${prev ? `${prev} ` : ''}${data.transcript}`);
+          else toast.warning('Bhashini ASR is unavailable — type the alert manually.');
+        } catch (err) {
+          toast.error(errorMessage(err));
+        }
+      };
+      const timer = setTimeout(() => { setRecording(false); stop(); }, 15_000);
+      setRecRef({ stop });
+      setRecording(true);
+    } catch {
+      toast.warning('Microphone permission denied.');
+    }
+  };
 
   const reset = () => {
     setRaw('');

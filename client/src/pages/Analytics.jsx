@@ -87,6 +87,27 @@ export default function Analytics() {
   const [data, setData] = useState(null);
   const [timeline, setTimeline] = useState(null);
   const [error, setError] = useState('');
+  const [execSummary, setExecSummary] = useState(null);
+  const [sumBusy, setSumBusy] = useState(false);
+
+  const generateSummary = async () => {
+    setSumBusy(true);
+    try {
+      const payload = {
+        cacheKey: `scope-${scope}-${data?.totals?.messages ?? 0}`,
+        title: scope === 'global' ? 'All broadcasts' : broadcasts.find((b) => b.id === scope)?.title || 'Broadcast',
+        totalAlerts: data?.totals?.messages ?? 0,
+        deliveryRate: data?.delivery?.rate ?? 0,
+        adaptations: data?.adaptations?.total ?? 0,
+      };
+      const { data: res } = await api.post('/ai/executive-summary', payload);
+      setExecSummary(res);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setSumBusy(false);
+    }
+  };
 
   useEffect(() => {
     api.get('/broadcasts', { params: { limit: 100 } }).then((r) => setBroadcasts(r.data.broadcasts)).catch(() => {});

@@ -10,7 +10,7 @@ import Select from '../components/Select.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useReceiver } from '../hooks/useReceiver.js';
 import { api, errorMessage } from '../lib/api.js';
-import { unlockAudio } from '../lib/audio.js';
+import { unlockAudio, playAlertTts } from '../lib/audio.js';
 import { setPref, usePrefs } from '../lib/prefs.js';
 import { clock } from '../lib/ui.js';
 
@@ -58,6 +58,7 @@ function Live({ broadcastId }) {
   const [language, setLanguage] = useState(user.preferredLanguage ?? 'en');
   const [place, setPlace] = useState('none');
   const [survivalMode, setSurvivalMode] = useState(false);
+  const [ttsLabel, setTtsLabel] = useState(null);
   const id = `r-${user.id.slice(-10)}`;
   const { client, state } = useReceiver({ broadcastId, id, name: user.name, language, location: LOCATIONS[place][1] ?? undefined });
   const latestAlert = state.alerts?.find((a) => !a.superseded && a.verification !== 'rejected') ?? null;
@@ -100,11 +101,24 @@ function Live({ broadcastId }) {
           <Select
             id="receiver-language"
             compact
-            className="min-w-40"
+            className="min-w-44"
             value={language}
             onChange={(v) => changeLanguage(v)}
-            options={LANGUAGE_CODES.map((c) => ({ value: c, label: `${LANGUAGES[c].native} · ${LANGUAGES[c].name}` }))}
+            options={LANGUAGE_CODES.map((c) => ({ value: c, label: `${LANGUAGES[c].native} · ${LANGUAGES[c].name}${LANGUAGES[c].offline ? ' (offline)' : ''}` }))}
           />
+          {latestAlert && (
+            <button
+              type="button"
+              onClick={async () => {
+                const txt = latestAlert.translations?.[language]?.text || latestAlert.summary || latestAlert.original || '';
+                const res = await playAlertTts({ text: txt, lang: language, apiPost: api.post });
+                setTtsLabel(res.provider === 'bhashini' ? `Bhashini TTS${res.cached ? ' · cached' : ''}` : res.provider === 'webspeech' ? 'Device voice' : 'Voice unavailable');
+              }}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs text-muted hover:border-primary hover:text-primary"
+            >
+              <Volume2 size={14} aria-hidden /> Read aloud{ttsLabel ? ` · ${ttsLabel}` : ''}
+            </button>
+          )}
         </div>
         <div className="flex items-center gap-2 text-sm text-muted">
           <label htmlFor="receiver-place">Location</label>

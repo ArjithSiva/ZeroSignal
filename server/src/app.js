@@ -44,6 +44,7 @@ export function createApp({
   const startedAt = Date.now();
 
   app.locals.config = config;
+  app.locals.mailer = mailer;
   app.locals.audit = (type, req, extra = {}) => repos.audit.record({ type, at: Date.now(), ip: req.ip ?? null, userAgent: req.get?.('user-agent') ?? null, actorId: req.user?.id ?? null, targetId: extra.targetId ?? null, meta: extra.meta ?? null }).catch(() => {});
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
