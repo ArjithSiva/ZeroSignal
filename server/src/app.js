@@ -19,6 +19,7 @@ import { createMongoAccountRepos } from './services/auth/accountRepos.js';
 import { createHasher } from './services/auth/passwords.js';
 import { createMailer } from './services/auth/mailer.js';
 import { createRedisCache } from './services/cache/redis.js';
+import { createBhashiniClient } from './services/bhashini.js';
 
 /**
  * Express app factory. Dependencies are injected so tests can run the real middleware stack
@@ -32,6 +33,7 @@ export function createApp({
   signer,
   realtime,
   cache = createRedisCache(config.redis),
+  bhashini = createBhashiniClient(config.bhashini, { cache }),
   limiters = createLimiters(config.rateLimit, cache),
   repos = createMongoAccountRepos(),
   mailer = createMailer(config.mail),
@@ -82,7 +84,7 @@ export function createApp({
   app.use('/api/media', mediaRoutes({ media, audit: (type, req, extra) => app.locals.audit(type, req, extra) }));
   app.use('/media/hls', hlsStaticRoute({ media, config }));
   app.use('/api/emergency', emergencyRoutes({ ai, signer, realtime, analysisCache, limiters, audit: (t, req, x) => app.locals.audit(t, req, x) }));
-  app.use('/api/ai', aiRoutes({ ai, limiters }));
+  app.use('/api/ai', aiRoutes({ ai, limiters, bhashini }));
   app.use('/api/alerts', alertRoutes({ signer }));
   app.use('/api/network', networkRoutes());
   app.use('/api/analytics', analyticsRoutes());

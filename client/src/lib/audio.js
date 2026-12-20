@@ -86,3 +86,69 @@ export const stopSpeaking = () => {
     /* ignore */
   }
 };
+
+/**
+ * Play alert TTS via Bhashini backend (`/api/ai/tts`), falling back cleanly to
+ * browser Web Speech API when offline or Bhashini is unconfigured.
+ * @returns {Promise<{ provider: 'bhashini'|'webspeech'|'none', cached?: boolean }>}
+ */
+export async function playAlertTts({ text, lang = 'en', apiPost = null }) {
+  if (!text) return { provider: 'none' };
+  if (apiPost) {
+    try {
+      const { data } = await apiPost('/ai/tts', { text, lang });
+      if (data?.audioUrl || data?.audioBase64) {
+        const src = data.audioUrl || `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`;
+        const audio = new Audio(src);
+        await audio.play();
+        return { provider: data.provider || 'bhashini', cached: Boolean(data.cached) };
+      }
+    } catch {
+      /* fall through to Web Speech API */
+    }
+  }
+  return speak(text, lang) ? { provider: 'webspeech' } : { provider: 'none' };
+}
+
+/**
+ * Encode an AudioBuffer (or raw Float32Array samples) into a 16 kHz mono 16-bit PCM WAV base64 string.
+ * Client-side only — requires zero server-side FFmpeg.
+ */
+export function encodeWav16k(samplesInput, inputSampleRate = 16000) {
+  const targetRate = 16000;
+  const samples = samplesInput instanceof Float32Array ? samplesInput : samplesInput.getChannelData(0);
+  const srcRate = samplesInput instanceof Float32Array ? inputSampleRate : samplesInput.sampleRate;
+  const ratio = srcRate / targetRate;
+  const outLength = Math.max(1, Math.floor(samples.length / ratio));
+  const buffer = new ArrayBuffer(44 + outLength * 2);
+  const view = new DataView(buffer);
+
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + outLength * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true); // PCM chunk size
+  view.setUint16(20, 1, true);  // PCM format
+  view.setUint16(22, 1, true);  // mono
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, outLength * 2, true);
+
+  let offset = 44;
+  for (let i = 0; i < outLength; i++) {
+    const s = Math.max(-1, Math.min(1, samples[Math.floor(i * ratio)] ?? 0));
+    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    offset += 2;
+  }
+
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}

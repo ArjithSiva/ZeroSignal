@@ -68,6 +68,22 @@ export function aiRoutes({ ai, limiters, bhashini = null }) {
       }
     }),
   );
+
+  r.post(
+    '/executive-summary',
+    requireRole('broadcaster', 'admin'),
+    limiters.ai,
+    validate({
+      body: z.object({
+        title: text(1, 160).optional(),
+        totalAlerts: z.number().int().min(0).max(100_000).optional(),
+        deliveryRate: z.number().min(0).max(100).optional(),
+        adaptations: z.number().int().min(0).max(100_000).optional(),
+        cacheKey: z.string().max(120).optional(),
+      }),
+    }),
+    asyncHandler(async (req, res) => res.json(await ai.summarizeIncident(req.body, { userId: req.user.id }))),
+  );
   return r;
 }
 

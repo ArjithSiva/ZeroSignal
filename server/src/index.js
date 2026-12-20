@@ -6,6 +6,8 @@ import { createApp } from './app.js';
 import { createAiService } from './services/ai.js';
 import { createGroqClient } from './services/groq.js';
 import { createGeminiClient } from './services/gemini.js';
+import { createRedisCache } from './services/cache/redis.js';
+import { createBhashiniClient } from './services/bhashini.js';
 import { getSigner } from './services/signing.js';
 import { createMongoStore } from './services/store.js';
 import { createMediaService } from './services/media/index.js';
@@ -20,10 +22,14 @@ process.on('unhandledRejection', (reason) => console.error('[unhandledRejection]
 process.on('uncaughtException', (err) => console.error('[uncaughtException]', err));
 
 const signer = getSigner();
+const cache = createRedisCache(config.redis);
+const bhashini = createBhashiniClient(config.bhashini, { cache });
 const groq = createGroqClient(config.groq);
 const gemini = createGeminiClient(config.gemini);
 const ai = createAiService(groq, {
   gemini,
+  bhashini,
+  cache,
   recordUsage: async (u) => {
     if (mongoose.connection.readyState === 1) await AiUsage.create(u);
   },
@@ -38,11 +44,11 @@ const io = new Server(httpServer, {
   pingTimeout: 25_000,
   maxHttpBufferSize: 64 * 1024,
 });
-const realtime = createRealtime({ io, store: createMongoStore() });
+const realtime = createRealtime({ io, store: createMongoStore(), cache });
 realtime.attach();
 
 const media = createMediaService({ config });
-const app = createApp({ config, ai, signer, realtime, media });
+const app = createApp({ config, ai, signer, realtime, media, cache, bhashini });
 httpServer.on('request', app);
 
 // The server starts listening immediately, even if MongoDB is slow or down: /api/health reports
