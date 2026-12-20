@@ -202,11 +202,12 @@ npm test
 
 ## Deploying
 
-Free-tier, **no shell required**: see **[docs/DEPLOY.md](docs/DEPLOY.md)** for the full walkthrough. In short:
+Full-stack single-project deployment on **Vercel (`*.vercel.app`) + Upstash Redis + MongoDB Atlas**: see **[docs/DEPLOY.md](docs/DEPLOY.md)** for the complete walkthrough and environment variable matrix.
 
-- **Render (API):** Root Directory **empty** (the API needs `shared/`; Render hides files outside the root directory), build `npm ci --omit=dev --workspace=shared --workspace=server`, start `npm start`. Set `BOOTSTRAP_ADMIN_EMAIL` and read the one-time setup link in Render → Logs. Optionally `SEED_ON_BOOT=true` for the sample history.
-- **Vercel (client):** Root Directory **`client`**. Put your Render host in `client/vercel.json` (`/api` rewrite) and set `VITE_SOCKET_URL` to the Render URL before building. Leave `VITE_API_URL` unset.
-- With a shell you can still use `npm run admin:create` and `npm run seed`.
+- Set Vercel **Root Directory** to the **repository root** (`.`) so `vercel.json`, `api/index.js`, `shared/`, `server/`, and `client/` resolve together.
+- On `*.vercel.app`, realtime delivery automatically uses **Upstash Redis-backed SSE + cursor-poll** (`/api/realtime/events`), while local `npm run dev` uses Socket.IO.
+- Local FFmpeg HLS is disabled on serverless (`VERCEL=1`); LiveKit + labelled canvas simulation remain active.
+- Daily Vercel Cron (`0 3 * * *`) calls `/api/cron/cleanup-media` (fail-closed with `CRON_SECRET`) for 30-day Cloudinary media deletion.
 
 ## Security
 

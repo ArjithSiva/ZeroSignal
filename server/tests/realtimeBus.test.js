@@ -1,6 +1,9 @@
 import request from 'supertest';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createApp } from '../src/app.js';
+import { Broadcast, EmergencyMessage } from '../src/models/index.js';
+import { createEmergencyMessage } from '../src/services/messages.js';
+import * as realtimeBusMod from '../src/services/realtimeBus.js';
 import {
   createRealtimeBus,
   getDefaultRealtimeBus,
@@ -54,5 +57,55 @@ describe('Phase 14B: Realtime Bus & SSE/Poll endpoint', () => {
     expect(sseRes.text).toContain('event: alert:received');
     expect(sseRes.text).toContain('"id":"msg-2"');
     expect(sseRes.text).not.toContain('"id":"msg-1"');
+  });
+
+  it('createEmergencyMessage() publishes { alert: wire } when io is null and still succeeds if bus rejects', async () => {
+    const broadcastId = '507f1f77bcf86cd799439011';
+    vi.spyOn(Broadcast, 'findById').mockReturnValue({ lean: async () => ({ _id: broadcastId, status: 'LIVE' }) });
+    vi.spyOn(EmergencyMessage, 'find').mockReturnValue({ lean: async () => [] });
+    vi.spyOn(EmergencyMessage, 'create').mockImplementation(async (doc) => ({
+      ...doc,
+      toObject: () => doc,
+    }));
+
+    const ai = { translate: async () => ({ available: false, reason: 'off' }) };
+    const signer = { signMessage: () => ({ en: { payload: { h: 'Test' }, signature: 'sig', bytes: 64 } }) };
+    const realtime = { dispatchMessage: vi.fn(async () => ({ targeted: 0, receivers: 0, notTargeted: 0 })) };
+
+    const out1 = await createEmergencyMessage({
+      input: {
+        broadcastId,
+        original: 'Coastal evacuation notice for sector 4.',
+        summary: 'Evacuate sector 4',
+        recommendedAction: 'Move inland',
+        priority: 'CRITICAL',
+        category: 'FLOOD',
+      },
+      user: { id: '507f1f77bcf86cd799439099' },
+      ai,
+      signer,
+      realtime,
+    });
+    expect(out1.message.summary).toBe('Evacuate sector 4');
+    const bus = await readRealtimeEventsSince('', 50);
+    expect(bus.events.some((e) => e.event === 'alert:received' && e.payload?.alert?.id)).toBe(true);
+
+    vi.spyOn(realtimeBusMod, 'publishRealtimeEvent').mockRejectedValueOnce(new Error('upstash down'));
+    const out2 = await createEmergencyMessage({
+      input: {
+        broadcastId,
+        original: 'Secondary flood warning for sector 5.',
+        summary: 'Flood warning sector 5',
+        recommendedAction: 'Stay indoors',
+        priority: 'HIGH',
+        category: 'FLOOD',
+      },
+      user: { id: '507f1f77bcf86cd799439099' },
+      ai,
+      signer,
+      realtime,
+    });
+    expect(out2.message.summary).toBe('Flood warning sector 5');
+    vi.restoreAllMocks();
   });
 });
