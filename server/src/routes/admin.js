@@ -49,12 +49,21 @@ export async function collectHealth({ config, ai, realtime, startedAt, media, ca
     const redisHealth = cache
       ? await cache.health()
       : { status: config.redis?.configured ? 'up' : 'fallback', configured: Boolean(config.redis?.configured), mode: config.redis?.configured ? 'upstash' : 'memory', note: config.redis?.configured ? 'Upstash Redis REST configured.' : 'Using bounded in-memory cache and rate limits.' };
+    const bhashiniConfigured = Boolean(config.bhashini?.configured);
     return {
       checkedAt: new Date(),
       api: { status: 'up', uptimeSec: Math.round((Date.now() - startedAt) / 1000), env: config.nodeEnv },
       mongodb: { status: db, latencyMs: dbLatencyMs },
       redis: redisHealth,
       mail: { status: mailProvider === 'console' ? 'fallback' : 'up', provider: mailProvider, sandbox: mailSandbox, fromDomain: mailFromDomain, note: mailNote },
+      bhashini: {
+        status: bhashiniConfigured ? 'up' : 'fallback',
+        configured: bhashiniConfigured,
+        pipelineId: config.bhashini?.pipelineId ?? null,
+        note: bhashiniConfigured
+          ? 'Bhashini ULCA/Dhruva configured for NMT, TTS, and ASR across 7 languages.'
+          : 'No Bhashini credentials — falling back to Groq, Gemini, and device speech.',
+      },
       socketio: { status: 'up', ...rt },
       groq: { status: groqConfigured ? (last && !last.ok && last.source === 'fallback' ? 'degraded' : 'up') : 'fallback', configured: groqConfigured, model: config.groq.model, note: groqNote, lastCall: last ? { at: last.at, ok: last.ok, kind: last.kind } : null },
       gemini: { configured: geminiConfigured, model: config.gemini?.model ?? null },

@@ -44,13 +44,17 @@ export const CATEGORIES = Object.freeze([
 ]);
 
 export const LANGUAGES = Object.freeze({
-  en: { code: 'en', name: 'English', native: 'English', speech: 'en-IN' },
-  ta: { code: 'ta', name: 'Tamil', native: 'தமிழ்', speech: 'ta-IN' },
-  hi: { code: 'hi', name: 'Hindi', native: 'हिन्दी', speech: 'hi-IN' },
-  te: { code: 'te', name: 'Telugu', native: 'తెలుగు', speech: 'te-IN' },
+  en: { code: 'en', name: 'English', native: 'English', speech: 'en-IN', offline: true },
+  ta: { code: 'ta', name: 'Tamil', native: 'தமிழ்', speech: 'ta-IN', offline: true },
+  hi: { code: 'hi', name: 'Hindi', native: 'हिन्दी', speech: 'hi-IN', offline: true },
+  te: { code: 'te', name: 'Telugu', native: 'తెలుగు', speech: 'te-IN', offline: true },
+  ml: { code: 'ml', name: 'Malayalam', native: 'മലയാളം', speech: 'ml-IN', offline: false },
+  kn: { code: 'kn', name: 'Kannada', native: 'ಕನ್ನಡ', speech: 'kn-IN', offline: false },
+  bn: { code: 'bn', name: 'Bengali', native: 'বাংলা', speech: 'bn-IN', offline: false },
 });
 
 export const LANGUAGE_CODES = Object.freeze(Object.keys(LANGUAGES));
+export const OFFLINE_LANGUAGE_CODES = Object.freeze(Object.values(LANGUAGES).filter((l) => l.offline).map((l) => l.code));
 
 /**
  * Default engine configuration. All bandwidth numbers are in Kbps.

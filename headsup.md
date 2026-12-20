@@ -58,7 +58,7 @@ Plan of record: [zerosignal_implementation_plan.md](zerosignal_implementation_pl
 | Hero & Sim UX | Remove Hero relay pill, smooth scroll + section animations, restore visual broadcast sim, polish Register/Install buttons, shared PWA install button | Done (`fix-hero-and-sim`, merged to `main`) |
 | Deploy Blockers | Restore `bcryptjs@^2.4.3`, Render `singapore` region & `RATE_LIMIT_MAX=1500`, clean-install & prod boot verification | Done (`fix-deploy-blockers`, merged to `main`) |
 | Phase 9 (v2) | Infrastructure Backbone: Upstash Redis REST (`@upstash/redis`, `@upstash/ratelimit`) + Resend Email (sandbox-safe `403`, templates) + `CRON_SECRET` + Admin Health | Done (`v2-phase-9-infra`; **31/31 files, 551/551 tests**, build 5.13s) |
-| Phase 10 (v2) | Bhashini Indic NMT/TTS/ASR client (`server/src/services/bhashini.js`) with dynamic ULCA discovery, Redis caching & Phase 11-ready TTS contract | Done (`v2-phase-10-bhashini-ai`; `phase10Bhashini.test.js` **4/4 passed**, build 4.82s) |
+| Phase 10 (v2) | Bhashini Indic NMT/TTS/ASR client, 7 languages (`en/ta/hi/te` offline + `ml/kn/bn` online), `'bhashini'` enums, `Admin.jsx` Bhashini row, `Settings.jsx` `criticalEmailDigest` toggle | Done (`v2-phase-10-bhashini-ai`; **32/32 files, 555/555 tests**, build 4.82s) |
 
 ---
 

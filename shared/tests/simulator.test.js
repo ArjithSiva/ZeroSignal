@@ -3,7 +3,7 @@ import {
   PRESETS,
   SCENARIOS,
   SCENARIO_IDS,
-  LANGUAGE_CODES,
+  OFFLINE_LANGUAGE_CODES,
   applyChaos,
   applyNoise,
   buildCompactAlert,
@@ -158,7 +158,7 @@ describe('scenario content', () => {
   it('every scenario message is translated into all four launch languages', () => {
     for (const id of SCENARIO_IDS) {
       for (const m of SCENARIOS[id].messages) {
-        for (const lang of LANGUAGE_CODES) {
+        for (const lang of OFFLINE_LANGUAGE_CODES) {
           const l = m.i18n[lang];
           expect(l?.text?.length, `${m.key}/${lang}/text`).toBeGreaterThan(20);
           expect(l?.summary?.length, `${m.key}/${lang}/summary`).toBeGreaterThan(5);
@@ -170,7 +170,7 @@ describe('scenario content', () => {
 
   it('translations preserve numbers and the emergency number', () => {
     const cy = SCENARIOS.cyclone.messages.find((m) => m.priority === 'CRITICAL');
-    for (const lang of LANGUAGE_CODES) {
+    for (const lang of OFFLINE_LANGUAGE_CODES) {
       expect(cy.i18n[lang].text).toContain('112');
       expect(cy.i18n[lang].text).toContain('140');
       expect(cy.i18n[lang].text).toMatch(/\b5\b/);
@@ -190,7 +190,7 @@ describe('ultra-compact alert format', () => {
   const msg = { id: 'abc123', priority: 'CRITICAL', category: 'CYCLONE', issuedAtSec: 1_800_000_000, expiresAtSec: 1_800_021_600, zone: critical.zone, i18n: critical.i18n };
 
   it('fits under 1 KB in every language, including multi-byte scripts', () => {
-    for (const lang of LANGUAGE_CODES) {
+    for (const lang of OFFLINE_LANGUAGE_CODES) {
       const p = buildCompactAlert(msg, lang);
       expect(compactSize(p).bytes).toBeLessThanOrEqual(COMPACT_MAX_BYTES);
       expect(p.l).toBe(lang);

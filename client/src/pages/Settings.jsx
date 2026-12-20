@@ -111,6 +111,21 @@ export default function Settings() {
           <Toggle id="sound" label="Alert sounds" hint="A distinct tone for each priority. Critical is the loudest pattern." checked={prefs.sound} onChange={(v) => { setPref({ sound: v }); if (v) { unlockAudio(); setTimeout(() => alertTone('HIGH'), 50); } }} />
           <Toggle id="vibrate" label="Vibration" hint="Vibrate on new alerts where the device supports it." checked={prefs.vibrate} onChange={(v) => setPref({ vibrate: v })} />
           <Toggle id="speak" label="Read alerts aloud" hint="Uses this browser’s built-in voices. Not every device has a voice for every language." checked={prefs.speak} onChange={(v) => { unlockAudio(); setPref({ speak: v }); }} />
+          <Toggle
+            id="critical-email-digest"
+            label="CRITICAL alert email digest (opt-in)"
+            hint="Receive an email copy when a CRITICAL emergency alert is broadcast. Disabled by default."
+            checked={Boolean(user.criticalEmailDigest)}
+            onChange={async (v) => {
+              try {
+                const { data } = await api.patch('/auth/me', { criticalEmailDigest: v });
+                setUser(data.user);
+                toast.success(v ? 'CRITICAL email digests enabled' : 'CRITICAL email digests disabled');
+              } catch (e) {
+                toast.error(errorMessage(e));
+              }
+            }}
+          />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <Volume2 size={15} className="text-muted" aria-hidden />

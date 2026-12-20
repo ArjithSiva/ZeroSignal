@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'node:crypto';
-import { LANGUAGE_CODES, SCENARIOS, canonicalize } from '@zerosignal/shared';
+import { OFFLINE_LANGUAGE_CODES, SCENARIOS, canonicalize } from '@zerosignal/shared';
 import { loadConfig } from '../src/config/env.js';
 import { sanitizeText, stripMongoOperators } from '../src/utils/sanitize.js';
 import { createSigner } from '../src/services/signing.js';
@@ -114,8 +114,8 @@ describe('alert signing (Ed25519)', () => {
 
   it('signs a compact alert for every language, each under 1 KB', () => {
     const signed = signer.signMessage(message);
-    expect(Object.keys(signed).sort()).toEqual([...LANGUAGE_CODES].sort());
-    for (const lang of LANGUAGE_CODES) {
+    expect(Object.keys(signed).sort()).toEqual([...OFFLINE_LANGUAGE_CODES].sort());
+    for (const lang of OFFLINE_LANGUAGE_CODES) {
       expect(signed[lang].bytes).toBeLessThanOrEqual(1024);
       expect(signer.verify(signed[lang].payload, signed[lang].signature)).toBe(true);
     }

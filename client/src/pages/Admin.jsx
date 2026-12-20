@@ -34,7 +34,7 @@ function HealthRow({ title, status, detail }) {
 
 function Health({ health }) {
   if (!health) return <Spinner label="Checking systems" />;
-  const { api: a, mongodb, redis, mail, socketio, groq, streaming } = health;
+  const { api: a, mongodb, redis, mail, bhashini, socketio, groq, streaming } = health;
   return (
     <ul>
       <HealthRow title="API" status={a.status} detail={`Up ${Math.round(a.uptimeSec / 60)} min · ${a.env}`} />
@@ -55,6 +55,13 @@ function Health({ health }) {
       )}
       <HealthRow title="Socket.IO" status={socketio.status} detail={`${socketio.sockets} sockets · ${socketio.connectedReceivers} receivers · ${socketio.pendingDeliveries} pending deliveries`} />
       <HealthRow title="Groq AI" status={groq.status} detail={groq.configured ? `Model ${groq.model}` : 'No API key: the labelled rule-based fallback is used'} />
+      {bhashini && (
+        <HealthRow
+          title="Bhashini (NMT/TTS/ASR)"
+          status={bhashini.status}
+          detail={bhashini.note ?? (bhashini.configured ? 'ULCA/Dhruva active' : 'Credentials unset')}
+        />
+      )}
       <HealthRow title="Streaming" status={streaming.status} detail={streaming.note ?? streaming.provider} />
     </ul>
   );

@@ -76,7 +76,7 @@ const translationShape = new Schema(
     text: String,
     summary: String,
     action: String,
-    source: { type: String, enum: ['groq', 'gemini', 'preset', 'original'], default: 'groq' },
+    source: { type: String, enum: ['bhashini', 'groq', 'gemini', 'preset', 'original'], default: 'groq' },
   },
   { _id: false },
 );
@@ -94,7 +94,7 @@ const emergencyMessageSchema = new Schema(
     translations: { type: Map, of: translationShape, default: {} },
     zone: zoneShape,
     aiMeta: {
-      source: { type: String, enum: ['groq', 'gemini', 'fallback', 'manual', 'preset'], default: 'manual' },
+      source: { type: String, enum: ['bhashini', 'groq', 'gemini', 'fallback', 'manual', 'preset'], default: 'manual' },
       model: String,
       latencyMs: Number,
       fallback: { type: Boolean, default: false },
