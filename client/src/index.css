@@ -117,7 +117,11 @@
   100% { background-color: rgb(69 10 10 / 0.985); }
 }
 
-html { background: var(--color-canvas); }
+html {
+  background: var(--color-canvas);
+  overscroll-behavior-y: contain;
+  padding-top: env(safe-area-inset-top);
+}
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
 }

@@ -1,14 +1,42 @@
-/* ZeroSignal service worker (v2).
+/* ZeroSignal service worker (v3).
  * - Prompt-based updates: does NOT call skipWaiting() automatically; waits for { type: 'SKIP_WAITING' }.
  * - App shell: cache-first for static assets, network-first for navigations (offline falls back to cached shell).
  * - Public key: stale-while-revalidate in a separate runtime cache, so signature checks work offline.
- * - Logout safety: { type: 'PURGE_RUNTIME' } deletes the runtime cache without breaking the offline shell.
+ * - Verified media LRU: bounded cache (max 20 entries) ONLY for full HTTP 200 GET responses to
+ *   res.cloudinary.com media (TTS audio & low-res hazard thumbnails). Skips Range requests, 206, no-store/private.
+ * - Logout safety: { type: 'PURGE_RUNTIME' } deletes runtime + media caches without breaking the offline shell.
  * - Every other /api and /socket.io request is NEVER cached.
  */
-const SHELL_CACHE = 'zerosignal-shell-v2';
-const RUNTIME_CACHE = 'zerosignal-runtime-v2';
-const KEEP_CACHES = new Set([SHELL_CACHE, RUNTIME_CACHE]);
+const SHELL_CACHE = 'zerosignal-shell-v3';
+const RUNTIME_CACHE = 'zerosignal-runtime-v3';
+const MEDIA_CACHE = 'zerosignal-media-v3';
+const MEDIA_LRU_MAX = 20;
+const KEEP_CACHES = new Set([SHELL_CACHE, RUNTIME_CACHE, MEDIA_CACHE]);
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/manifest-light.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
+
+function isCacheableMediaRequest(req, url) {
+  if (req.method !== 'GET') return false;
+  if (req.headers?.get?.('range')) return false;
+  if (url.hostname === 'res.cloudinary.com') return true;
+  return false;
+}
+
+function isCacheableMediaResponse(res) {
+  if (!res || res.status !== 200) return false;
+  const cc = (res.headers?.get?.('cache-control') || '').toLowerCase();
+  if (cc.includes('no-store') || cc.includes('private')) return false;
+  return true;
+}
+
+async function putWithLru(cache, req, res, maxEntries) {
+  await cache.delete(req);
+  await cache.put(req, res);
+  const keys = await cache.keys();
+  while (keys.length > maxEntries) {
+    const oldest = keys.shift();
+    if (oldest) await cache.delete(oldest);
+  }
+}
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL_CACHE).then((c) => c.addAll(SHELL)));
@@ -31,7 +59,15 @@ self.addEventListener('message', (e) => {
   }
   if (type === 'PURGE_RUNTIME') {
     e.waitUntil(
-      caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('zerosignal-runtime')).map((k) => caches.delete(k)))),
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((k) => k.startsWith('zerosignal-runtime') || k.startsWith('zerosignal-media'))
+              .map((k) => caches.delete(k)),
+          ),
+        ),
     );
     return;
   }
@@ -57,7 +93,7 @@ self.addEventListener('fetch', (e) => {
         const cached = await c.match(req);
         const fresh = fetch(req)
           .then((r) => {
-            if (r.ok) c.put(req, r.clone());
+            if (r.status === 200) c.put(req, r.clone());
             return r;
           })
           .catch(() => cached);
@@ -69,13 +105,30 @@ self.addEventListener('fetch', (e) => {
 
   // Strictly never cache /api/* (including /api/auth/*) or /socket.io/* requests.
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io/')) return;
+
+  // Bounded LRU cache for verified Cloudinary TTS audio & low-res hazard thumbnails.
+  if (isCacheableMediaRequest(req, url)) {
+    e.respondWith(
+      caches.open(MEDIA_CACHE).then(async (c) => {
+        const hit = await c.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (isCacheableMediaResponse(res)) {
+          await putWithLru(c, req, res.clone(), MEDIA_LRU_MAX);
+        }
+        return res;
+      }),
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)
         .then((r) => {
-          if (r.ok) caches.open(SHELL_CACHE).then((c) => c.put('/index.html', r.clone()));
+          if (r.status === 200) caches.open(SHELL_CACHE).then((c) => c.put('/index.html', r.clone()));
           return r;
         })
         .catch(() => caches.match('/index.html')),
@@ -88,7 +141,7 @@ self.addEventListener('fetch', (e) => {
       (hit) =>
         hit ??
         fetch(req).then((r) => {
-          if (r.ok) caches.open(SHELL_CACHE).then((c) => c.put(req, r.clone()));
+          if (r.status === 200) caches.open(SHELL_CACHE).then((c) => c.put(req, r.clone()));
           return r;
         }),
     ),

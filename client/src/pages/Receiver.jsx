@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CheckCircle2, ImageOff, Loader2, Radio, Volume2 } from 'lucide-react';
+import { CheckCircle2, ImageOff, Loader2, Radio, Sun, Volume2 } from 'lucide-react';
 import { LANGUAGES, LANGUAGE_CODES } from '@zerosignal/shared';
 import { toast } from 'sonner';
 import { Card, Empty, Pill, Spinner } from '../components/Badges.jsx';
@@ -12,6 +12,7 @@ import { useReceiver } from '../hooks/useReceiver.js';
 import { api, errorMessage } from '../lib/api.js';
 import { unlockAudio, playAlertTts } from '../lib/audio.js';
 import { selectAttachmentUrl } from '../lib/mediaDisplay.js';
+import { useWakeLock } from '../lib/wakeLock.js';
 import { setPref, usePrefs } from '../lib/prefs.js';
 import { clock } from '../lib/ui.js';
 
@@ -70,6 +71,8 @@ function Live({ broadcastId }) {
     state.cached?.signed?.en ??
     null;
   const attachmentUrl = selectAttachmentUrl(latestAlert?.attachment, state.tier, survivalMode);
+  const hasActiveCritical = Boolean(latestAlert && latestAlert.priority === 'CRITICAL' && !latestAlert.isAllClear);
+  const wakeLock = useWakeLock(hasActiveCritical);
 
   const changeLanguage = async (l) => {
     setLanguage(l);
@@ -137,6 +140,16 @@ function Live({ broadcastId }) {
         <button type="button" aria-pressed={prefs.speak} onClick={() => { unlockAudio(); setPref({ speak: !prefs.speak }); toast(prefs.speak ? 'Alerts will not be read aloud' : 'New alerts will be read aloud'); }} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm ${prefs.speak ? 'border-primary text-primary' : 'border-line text-muted'}`}>
           <Volume2 size={15} aria-hidden /> Read aloud
         </button>
+        {wakeLock.isSupported && hasActiveCritical && (
+          <button
+            type="button"
+            aria-pressed={wakeLock.enabled}
+            onClick={wakeLock.toggle}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${wakeLock.enabled ? 'border-primary bg-primary/10 text-primary' : 'border-line text-muted hover:text-ink'}`}
+          >
+            <Sun size={14} aria-hidden /> {wakeLock.enabled ? 'Screen awake' : 'Keep screen awake'}
+          </button>
+        )}
       </div>
       {latestAlert?.isAllClear && (
         <div
