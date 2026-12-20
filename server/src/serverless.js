@@ -15,6 +15,7 @@ import { createBhashiniClient } from './services/bhashini.js';
 import { createCloudinaryService } from './services/media/cloudinary.js';
 import { getSigner } from './services/signing.js';
 import { createMediaService } from './services/media/index.js';
+import { publishRealtimeEvent } from './services/realtimeBus.js';
 import { AiUsage } from './models/index.js';
 
 let cachedApp = null;
@@ -28,6 +29,21 @@ function createServerlessRealtimeNoop() {
       return { targeted: 0, receivers: 0, notTargeted: 0 };
     },
     broadcast() {},
+    broadcastStatus(broadcast) {
+      const id = String(broadcast?._id ?? broadcast?.id ?? '');
+      if (!id) return;
+      publishRealtimeEvent('broadcast:status', {
+        broadcastId: id,
+        id,
+        title: broadcast.title,
+        status: broadcast.status,
+        startedAt: broadcast.startedAt ?? null,
+        endedAt: broadcast.endedAt ?? null,
+      }).catch(() => {});
+    },
+    getReceivers() {
+      return [];
+    },
   };
 }
 
