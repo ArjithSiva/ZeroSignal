@@ -5,6 +5,9 @@ import { DEFAULT_CONFIG, computeBandwidthTier } from '@zerosignal/shared';
 import SignalLadder from '../components/SignalLadder.jsx';
 import LandingNav from '../components/landing/LandingNav.jsx';
 import InteractiveTierPreview from '../components/landing/InteractiveTierPreview.jsx';
+import MultilingualTamperShowcase from '../components/landing/MultilingualTamperShowcase.jsx';
+import TierAndFailoverSections from '../components/landing/TierAndFailoverSections.jsx';
+import EngineeringFaq from '../components/landing/EngineeringFaq.jsx';
 import {
   ArchitectureSection,
   FeatureGridSection,
@@ -102,6 +105,12 @@ export default function Landing() {
         {/* 2. Interactive bandwidth/loss/latency slider preview */}
         <InteractiveTierPreview />
 
+        {/* 2b. Multilingual audio showcase + live Ed25519 tamper sandbox */}
+        <MultilingualTamperShowcase />
+
+        {/* 2c. Tier payload breakdown + interactive failover stack map */}
+        <TierAndFailoverSections />
+
         {/* 3. 4-step pipeline */}
         <HowItWorksSection />
 
@@ -116,6 +125,9 @@ export default function Landing() {
 
         {/* 7. Use-case scenarios */}
         <ScenariosSection />
+
+        {/* 7b. Engineering FAQ accordion */}
+        <EngineeringFaq />
       </main>
 
       {/* 8. Footer */}
