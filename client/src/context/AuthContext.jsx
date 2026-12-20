@@ -23,6 +23,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   // Keep the access token fresh while the app is open.
+  const scheduleRef = useRef(null);
   const schedule = useCallback(() => {
     clearTimeout(timer.current);
     const exp = tokenStore.expiresAt();
@@ -31,13 +32,16 @@ export function AuthProvider({ children }) {
     timer.current = setTimeout(async () => {
       try {
         await refreshSession();
-        schedule();
+        scheduleRef.current?.();
       } catch (e) {
         if (e.response?.status === 401) clearLocal();
-        else timer.current = setTimeout(schedule, 15_000); // offline or server asleep: try again shortly
+        else timer.current = setTimeout(() => scheduleRef.current?.(), 15_000); // offline or server asleep: try again shortly
       }
     }, wait);
   }, [clearLocal]);
+  useEffect(() => {
+    scheduleRef.current = schedule;
+  }, [schedule]);
 
   const prevUserId = useRef(null);
   const accept = useCallback(

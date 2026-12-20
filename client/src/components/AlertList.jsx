@@ -1,15 +1,18 @@
+import { useState } from 'react';
 import { BellOff, Radio } from 'lucide-react';
 import { alertText } from '../lib/receiverClient.js';
 import { CATEGORY_LABEL, CHANNEL_LABEL, clock } from '../lib/ui.js';
 import { Empty, Pill, PriorityBadge, SimBadge, VerifyBadge } from './Badges.jsx';
 
-export default function AlertList({ alerts, language, now = Date.now(), onOpen }) {
+export default function AlertList({ alerts, language, now = null, onOpen }) {
+  const [fallbackNow] = useState(() => Date.now());
+  const currentNow = now ?? fallbackNow;
   if (!alerts.length) return <Empty icon={BellOff} title="No alerts yet">Alerts sent to this broadcast appear here, in your language, with their signature status.</Empty>;
   return (
     <ul className="flex flex-col gap-2">
       {alerts.map((a) => {
         const t = alertText(a, language);
-        const expired = a.expiresAt != null && now >= a.expiresAt;
+        const expired = a.expiresAt != null && currentNow >= a.expiresAt;
         return (
           <li key={a.id} className={`rounded-xl border border-line p-3 ${a.superseded || expired ? 'opacity-55' : ''}`}>
             <div className="mb-1.5 flex flex-wrap items-center gap-1.5">

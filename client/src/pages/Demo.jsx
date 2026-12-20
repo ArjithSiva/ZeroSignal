@@ -37,7 +37,9 @@ export default function Demo() {
   const startedAt = useRef(0);
   const fired = useRef(new Set());
   const broadcastRef = useRef(null);
-  broadcastRef.current = broadcast;
+  useEffect(() => {
+    broadcastRef.current = broadcast;
+  }, [broadcast]);
 
   const ops = useOps(broadcast?.id);
 
@@ -234,13 +236,15 @@ export default function Demo() {
 
   // Command palette / keyboard shortcuts drive the page through one window event.
   const actions = useRef({});
-  actions.current = {
-    start: () => !broadcastRef.current && startDemo('manual'),
-    autopilot: async () => { if (await startDemo('autopilot')) startAutopilot(); },
-    emergency: () => (broadcastRef.current ? emergency() : toast.error('Start the demo first')),
-    translate: cycleLanguage,
-    reset,
-  };
+  useEffect(() => {
+    actions.current = {
+      start: () => !broadcastRef.current && startDemo('manual'),
+      autopilot: async () => { if (await startDemo('autopilot')) startAutopilot(); },
+      emergency: () => (broadcastRef.current ? emergency() : toast.error('Start the demo first')),
+      translate: cycleLanguage,
+      reset,
+    };
+  });
   useEffect(() => {
     const on = (e) => actions.current[e.detail]?.();
     window.addEventListener('zs:demo', on);

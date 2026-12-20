@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 export function isWakeLockSupported(nav = globalThis.navigator) {
   return Boolean(nav?.wakeLock && typeof nav.wakeLock.request === 'function');
@@ -67,14 +67,9 @@ export function useWakeLock(allowed) {
   const isSupported = isWakeLockSupported();
   const [enabled, setEnabled] = useState(false);
   const [locked, setLocked] = useState(false);
-  const ctrlRef = useRef(null);
-
-  if (!ctrlRef.current) {
-    ctrlRef.current = createWakeLockController();
-  }
+  const [ctrl] = useState(() => createWakeLockController());
 
   useEffect(() => {
-    const ctrl = ctrlRef.current;
     if (!isSupported || !allowed || !enabled) {
       ctrl.release().then(() => setLocked(false));
       return undefined;
@@ -90,7 +85,7 @@ export function useWakeLock(allowed) {
       document.removeEventListener('visibilitychange', onVis);
       ctrl.release().then(() => setLocked(false));
     };
-  }, [isSupported, allowed, enabled]);
+  }, [ctrl, isSupported, allowed, enabled]);
 
   const toggle = useCallback(() => {
     if (!isSupported || !allowed) return;

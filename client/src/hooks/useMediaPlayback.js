@@ -17,7 +17,9 @@ export function useMediaPlayback({ client, broadcastId, live, layer }) {
   const [el, setEl] = useState({ video: null, audio: null });
   const sessionRef = useRef(null);
   const layerRef = useRef(layer);
-  layerRef.current = layer;
+  useEffect(() => {
+    layerRef.current = layer;
+  }, [layer]);
 
   const videoRef = useCallback((node) => setEl((e) => (e.video === node ? e : { ...e, video: node })), []);
   const audioRef = useCallback((node) => setEl((e) => (e.audio === node ? e : { ...e, audio: node })), []);
@@ -26,9 +28,9 @@ export function useMediaPlayback({ client, broadcastId, live, layer }) {
     if (!broadcastId || !live || !el.video || !el.audio) return undefined;
     let cancelled = false;
     let timer = null;
-    setLoading(true);
 
     (async () => {
+      if (!cancelled) setLoading(true);
       let creds;
       try {
         creds = (await api.post(`/media/${broadcastId}/view-token`)).data;

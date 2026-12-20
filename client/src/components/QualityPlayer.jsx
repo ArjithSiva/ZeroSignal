@@ -14,9 +14,11 @@ const RES = { '720p': [320, 180], '480p': [160, 90], '240p': [80, 45] };
 export default function QualityPlayer({ tier, headline, action, cachedLabel }) {
   const ref = useRef(null);
   const tierRef = useRef(tier);
-  tierRef.current = tier;
   const textRef = useRef({ headline, action });
-  textRef.current = { headline, action };
+  useEffect(() => {
+    tierRef.current = tier;
+    textRef.current = { headline, action };
+  }, [tier, headline, action]);
 
   useEffect(() => {
     const canvas = ref.current;
