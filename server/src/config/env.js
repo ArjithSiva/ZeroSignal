@@ -44,7 +44,7 @@ export function assertSafeSeedDb(dbName, { allowOverride = false } = {}) {
  */
 export function loadConfig(rawEnv = process.env) {
   const env = { ...rawEnv };
-  for (const k of ['JWT_SECRET', 'ALERT_SIGNING_SEED', 'MONGODB_URI', 'MONGODB_DB_NAME', 'CLIENT_ORIGINS', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'MAIL_API_KEY', 'CRON_SECRET']) if (env[k] != null) env[k] = clean(env[k]);
+  for (const k of ['JWT_SECRET', 'ALERT_SIGNING_SEED', 'MONGODB_URI', 'MONGODB_DB_NAME', 'CLIENT_ORIGINS', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'MAIL_API_KEY', 'CRON_SECRET', 'BHASHINI_USER_ID', 'BHASHINI_API_KEY', 'BHASHINI_PIPELINE_ID']) if (env[k] != null) env[k] = clean(env[k]);
   const nodeEnv = env.NODE_ENV || 'development';
   const isProd = nodeEnv === 'production';
   const warnings = [];
@@ -173,6 +173,15 @@ export function loadConfig(rawEnv = process.env) {
       model: env.GEMINI_MODEL || 'gemini-2.0-flash',
       timeoutMs: toInt(env.GEMINI_TIMEOUT_MS, 8000),
       baseUrl: env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta',
+    },
+    bhashini: {
+      userId: env.BHASHINI_USER_ID || '',
+      apiKey: env.BHASHINI_API_KEY || '',
+      pipelineId: env.BHASHINI_PIPELINE_ID || '64392f96daac500b55c543cd',
+      ulcaUrl: env.BHASHINI_ULCA_URL || 'https://meity-auth.ulcacontrib.org/ulca/apis/v0/model/getModelsPipeline',
+      inferenceUrl: env.BHASHINI_INFERENCE_URL || 'https://dhruva-api.bhashini.gov.in/services/inference/pipeline',
+      timeoutMs: toInt(env.BHASHINI_TIMEOUT_MS, 10_000),
+      configured: Boolean(env.BHASHINI_USER_ID && env.BHASHINI_API_KEY),
     },
     rateLimit: {
       windowMs: toInt(env.RATE_LIMIT_WINDOW_MS, 60_000),
