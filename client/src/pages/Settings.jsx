@@ -4,6 +4,7 @@ import { Accessibility, BadgeCheck, Languages, Smartphone, Volume2 } from 'lucid
 import { LANGUAGES, LANGUAGE_CODES } from '@zerosignal/shared';
 import { toast } from 'sonner';
 import AccountSettings from '../components/AccountSettings.jsx';
+import OfflineReadinessCard from '../components/OfflineReadinessCard.jsx';
 import { Card, Pill } from '../components/Badges.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api, errorMessage } from '../lib/api.js';
@@ -105,6 +106,8 @@ export default function Settings() {
       </Card>
 
       <AccountSettings />
+
+      <OfflineReadinessCard />
 
       <Card title="Alerts on this device">
         <div className="flex flex-col gap-2">
