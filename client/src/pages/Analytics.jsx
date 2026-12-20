@@ -148,6 +148,14 @@ export default function Analytics() {
         />
       </div>
       {scope !== 'global' && <Export id={scope} />}
+      <button
+        type="button"
+        disabled={sumBusy || !data}
+        onClick={generateSummary}
+        className="no-print inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm text-muted hover:border-primary hover:text-primary disabled:opacity-40"
+      >
+        {sumBusy ? 'Generating…' : 'Generate AI Summary'}
+      </button>
     </div>
   );
 
@@ -162,6 +170,31 @@ export default function Analytics() {
   return (
     <div className="flex flex-col gap-4">
       {header}
+      {execSummary && (
+        <Card
+          title={execSummary.headline || 'AI Post-Incident Executive Summary'}
+          action={(
+            <div className="flex items-center gap-1.5">
+              <Pill color={execSummary.meta?.fallback ? 'var(--color-warning)' : 'var(--color-accent)'}>
+                {execSummary.meta?.source === 'groq' ? 'Groq' : execSummary.meta?.source === 'gemini' ? 'Gemini' : 'Rules'}
+              </Pill>
+              {execSummary.cached && <Pill color="var(--color-muted)">Cached</Pill>}
+            </div>
+          )}
+        >
+          <p className="text-sm text-ink">{execSummary.executiveSummary}</p>
+          {execSummary.keyFindings?.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-xs text-muted">
+              {execSummary.keyFindings.map((f, i) => <li key={i}>{f}</li>)}
+            </ul>
+          )}
+          {execSummary.recommendations?.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-xs text-muted">
+              {execSummary.recommendations.map((r, i) => <li key={i}>{r}</li>)}
+            </ul>
+          )}
+        </Card>
+      )}
       {empty && <Card><Empty title="No data yet">Charts fill in once a broadcast has run with receivers connected.</Empty></Card>}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">

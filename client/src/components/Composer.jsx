@@ -186,6 +186,15 @@ export default function Composer({ broadcast, disabled }) {
           <button type="button" onClick={() => setStage('review')} disabled={disabled || raw.trim().length < 10} className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-sm text-muted hover:text-ink disabled:opacity-40">
             <Pencil size={15} aria-hidden /> Fill in manually
           </button>
+          <button
+            type="button"
+            onClick={toggleDictation}
+            disabled={disabled || busy}
+            aria-pressed={recording}
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-2 text-sm transition-colors disabled:opacity-40 ${recording ? 'border-critical bg-critical/10 text-critical' : 'border-line text-muted hover:border-primary hover:text-primary'}`}
+          >
+            {recording ? <><MicOff size={15} aria-hidden /> Stop recording</> : <><Mic size={15} aria-hidden /> Dictate (15s)</>}
+          </button>
         </div>
       )}
 
