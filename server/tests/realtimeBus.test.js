@@ -48,6 +48,8 @@ describe('Phase 14B: Realtime Bus & SSE/Poll endpoint', () => {
       .set('Last-Event-ID', first.id);
     expect(sseRes.status).toBe(200);
     expect(sseRes.headers['content-type']).toMatch(/text\/event-stream/);
+    expect(sseRes.headers['cache-control']).toContain('no-transform');
+    expect(sseRes.headers['x-accel-buffering']).toBe('no');
     expect(sseRes.text).toContain('retry: 3000');
     expect(sseRes.text).toContain('event: alert:received');
     expect(sseRes.text).toContain('"id":"msg-2"');

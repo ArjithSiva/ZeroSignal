@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createSseRealtimeAdapter, shouldUseSseTransport } from '../src/lib/realtimeAdapter.js';
+import { createSseSocketShim } from '../src/lib/socket.js';
 
 describe('Phase 14B: Client SSE realtime adapter', () => {
   it('activates SSE on *.vercel.app or VITE_REALTIME_TRANSPORT=sse', () => {
@@ -62,5 +63,27 @@ describe('Phase 14B: Client SSE realtime adapter', () => {
     expect(onEvent).toHaveBeenCalledWith('alert:received', { id: 'a2' });
     expect(adapter.getCursor()).toBe('200-1');
     adapter.close();
+  });
+
+  it('createSseSocketShim delivers alert:received to socket listeners and closes cleanly', () => {
+    const listeners = new Map();
+    const closeSpy = vi.fn();
+    class FakeEventSource {
+      constructor() { this.close = closeSpy; }
+      addEventListener(ev, fn) { listeners.set(ev, fn); }
+    }
+
+    const shim = createSseSocketShim({ EventSourceImpl: FakeEventSource });
+    const received = vi.fn();
+    shim.on('alert:received', received);
+
+    listeners.get('alert:received')({
+      lastEventId: '300-1',
+      data: JSON.stringify({ alert: { id: 'a3', priority: 'CRITICAL' } }),
+    });
+
+    expect(received).toHaveBeenCalledWith({ alert: { id: 'a3', priority: 'CRITICAL' } });
+    shim.close();
+    expect(closeSpy).toHaveBeenCalledTimes(1);
   });
 });

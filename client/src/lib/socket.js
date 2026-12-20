@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client';
 import { SOCKET_URL, refreshSession, tokenStore } from './api.js';
+import { createSseRealtimeAdapter, shouldUseSseTransport } from './realtimeAdapter.js';
 
 let socket = null;
 
@@ -44,11 +45,51 @@ function heal(s) {
   return s;
 }
 
-/** One shared Socket.IO connection per tab. WebSocket first with long-polling fallback (works across Vercel ↔ Render). */
+/**
+ * Lightweight Socket.IO-compatible shim backed by `createSseRealtimeAdapter()`
+ * for serverless deployments (e.g. `*.vercel.app` or `VITE_REALTIME_TRANSPORT=sse`).
+ */
+export function createSseSocketShim(adapterOpts = {}) {
+  const listeners = new Map();
+  const dispatchLocal = (event, payload) => {
+    const fns = listeners.get(event);
+    if (!fns) return;
+    for (const fn of [...fns]) fn(payload);
+  };
+  const adapter = createSseRealtimeAdapter({
+    ...adapterOpts,
+    onEvent: (event, payload) => {
+      dispatchLocal(event, payload?.alert ? payload : { alert: payload });
+    },
+    onStatus: (st) => emitStatus(st),
+  });
+  adapter.start();
+
+  return {
+    on(event, fn) {
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event).add(fn);
+    },
+    off(event, fn) {
+      listeners.get(event)?.delete(fn);
+    },
+    emit(event, _data, cb) {
+      if (typeof cb === 'function') cb({ ok: true, serverless: true, event });
+    },
+    close() {
+      adapter.close();
+      listeners.clear();
+    },
+  };
+}
+
+/** One shared Socket.IO connection per tab (or SSE shim on serverless). */
 export function getSocket() {
   if (!socket) {
     emitStatus('connecting');
-    socket = heal(io(SOCKET_URL || undefined, options()));
+    socket = shouldUseSseTransport()
+      ? createSseSocketShim()
+      : heal(io(SOCKET_URL || undefined, options()));
   }
   return socket;
 }
@@ -79,5 +120,7 @@ export function emitAck(s, event, data, timeoutMs = 8000) {
  * no receiver id, so each receiver needs its own socket to know which alerts are its own.
  */
 export function createSocket() {
-  return heal(io(SOCKET_URL || undefined, options()));
+  return shouldUseSseTransport()
+    ? createSseSocketShim()
+    : heal(io(SOCKET_URL || undefined, options()));
 }

@@ -154,7 +154,14 @@ export async function createEmergencyMessage({ input, user, ai, signer, realtime
 
   const wire = toWire(doc, supersedes);
   const dispatch = await realtime.dispatchMessage(wire);
-  await publishRealtimeEvent('alert:received', wire).catch(() => {});
+  try {
+    await Promise.race([
+      publishRealtimeEvent('alert:received', { alert: wire }),
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+    ]);
+  } catch {
+    /* Upstash publish failure must never break alert creation */
+  }
   return { message: doc.toObject({ flattenMaps: true }), dispatch, translationStatus: status, supersedes };
 }
 

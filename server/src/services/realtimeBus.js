@@ -26,14 +26,22 @@ export function createRealtimeBus({
   let seq = 0;
   const memory = [];
 
-  const nextCursor = () => {
+  const nextCursor = async () => {
+    if (redis && typeof redis.incr === 'function') {
+      try {
+        const n = await redis.incr('zs:realtime:seq');
+        return `${Date.now()}-${n}`;
+      } catch {
+        /* fall back to local counter */
+      }
+    }
     seq += 1;
     return `${Date.now()}-${seq}`;
   };
 
   async function publish(event, payload) {
     const entry = {
-      id: nextCursor(),
+      id: await nextCursor(),
       event: String(event || 'message'),
       payload: payload ?? {},
       ts: Date.now(),
