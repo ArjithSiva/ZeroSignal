@@ -30,6 +30,7 @@ import {
 } from '@zerosignal/shared';
 import { verifyToken } from '../middleware/auth.js';
 import { createDeliveryTracker } from '../services/delivery.js';
+import { publishRealtimeEvent } from '../services/realtimeBus.js';
 import { alertAckSchema, alertResponseSchema, controlSchema, joinSchema, leaveSchema, networkSchema, opsJoinSchema, updateSchema } from './schemas.js';
 
 export const GRACE_MS = 60_000;
@@ -488,6 +489,7 @@ export function createRealtime({ io, store, cache = null, now = () => Date.now()
       io.to(room).emit('broadcast:status', payload);
     }
     io.to(rooms.lobby).emit('broadcast:status', payload);
+    publishRealtimeEvent('broadcast:status', { broadcastId: payload.id, ...payload }).catch(() => {});
     if (broadcast.status === 'ENDED') activeAlerts.delete(payload.id);
   }
 

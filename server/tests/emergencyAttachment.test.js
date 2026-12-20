@@ -92,6 +92,7 @@ describe('Step 0: attachment, isAllClear, and resolvesAlertId', () => {
       expect(isSafeHttpsUrl('https://res.cloudinary.com/mycloud/image/upload/v1/a.jpg')).toBe(true);
       expect(isSafeHttpsUrl('https://res.cloudinary.com/othercloud/image/upload/v1/a.jpg')).toBe(false);
       expect(isSafeHttpsUrl('https://res.cloudinary.com/mycloud/../othercloud/a.jpg')).toBe(false);
+      expect(isSafeHttpsUrl('https://res.cloudinary.com/mycloud/%2e%2e/othercloud/a.jpg')).toBe(false);
       expect(isSafeHttpsUrl('http://res.cloudinary.com/mycloud/image/upload/v1/a.jpg')).toBe(false);
 
       delete process.env.CLOUDINARY_CLOUD_NAME;

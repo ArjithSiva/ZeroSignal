@@ -24,8 +24,14 @@ export const isSafeHttpsUrl = (value) => {
   if (parsed.protocol !== 'https:') return false;
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
   if (cloudName) {
-    if (parsed.hostname !== 'res.cloudinary.com') return false;
-    if (parsed.pathname.includes('..')) return false;
+    if (parsed.hostname.toLowerCase() !== 'res.cloudinary.com') return false;
+    let decodedPath;
+    try {
+      decodedPath = decodeURIComponent(parsed.pathname);
+    } catch {
+      return false;
+    }
+    if (decodedPath.includes('..') || parsed.pathname.includes('..')) return false;
     if (!parsed.pathname.startsWith(`/${cloudName}/`)) return false;
   }
   return true;
