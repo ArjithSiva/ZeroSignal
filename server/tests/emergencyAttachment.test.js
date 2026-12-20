@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { toWire } from '../src/services/messages.js';
+import { isSafeHttpsUrl } from '../src/routes/emergency.js';
 import { EmergencyMessage } from '../src/models/index.js';
 
 describe('Step 0: attachment, isAllClear, and resolvesAlertId', () => {
@@ -82,5 +83,23 @@ describe('Step 0: attachment, isAllClear, and resolvesAlertId', () => {
     expect(wire.isAllClear).toBe(false);
     expect(wire.resolvesAlertId).toBeNull();
     expect(wire.attachment).toBeNull();
+  });
+
+  it('isSafeHttpsUrl scopes res.cloudinary.com URLs to CLOUDINARY_CLOUD_NAME when set', () => {
+    const prev = process.env.CLOUDINARY_CLOUD_NAME;
+    try {
+      process.env.CLOUDINARY_CLOUD_NAME = 'mycloud';
+      expect(isSafeHttpsUrl('https://res.cloudinary.com/mycloud/image/upload/v1/a.jpg')).toBe(true);
+      expect(isSafeHttpsUrl('https://res.cloudinary.com/othercloud/image/upload/v1/a.jpg')).toBe(false);
+      expect(isSafeHttpsUrl('https://res.cloudinary.com/mycloud/../othercloud/a.jpg')).toBe(false);
+      expect(isSafeHttpsUrl('http://res.cloudinary.com/mycloud/image/upload/v1/a.jpg')).toBe(false);
+
+      delete process.env.CLOUDINARY_CLOUD_NAME;
+      expect(isSafeHttpsUrl('https://example.com/a.jpg')).toBe(true);
+      expect(isSafeHttpsUrl('http://example.com/a.jpg')).toBe(false);
+    } finally {
+      if (prev === undefined) delete process.env.CLOUDINARY_CLOUD_NAME;
+      else process.env.CLOUDINARY_CLOUD_NAME = prev;
+    }
   });
 });

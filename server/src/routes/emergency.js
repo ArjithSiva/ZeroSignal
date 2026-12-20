@@ -13,7 +13,7 @@ const text = (min, max) => z.string().trim().min(min).max(max).transform((s) => 
 
 const analyzeBody = z.object({ text: text(10, 4000) });
 
-const isSafeHttpsUrl = (value) => {
+export const isSafeHttpsUrl = (value) => {
   if (!value) return true;
   let parsed;
   try {
@@ -22,7 +22,12 @@ const isSafeHttpsUrl = (value) => {
     return false;
   }
   if (parsed.protocol !== 'https:') return false;
-  if (process.env.CLOUDINARY_CLOUD_NAME && parsed.hostname !== 'res.cloudinary.com') return false;
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+  if (cloudName) {
+    if (parsed.hostname !== 'res.cloudinary.com') return false;
+    if (parsed.pathname.includes('..')) return false;
+    if (!parsed.pathname.startsWith(`/${cloudName}/`)) return false;
+  }
   return true;
 };
 

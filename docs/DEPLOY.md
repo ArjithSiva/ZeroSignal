@@ -46,3 +46,17 @@ All secrets are **backend-only** (never prefix secrets with `VITE_`).
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | optional | Tier-adaptive hazard photos & cached TTS audio (30-day TTL) |
 | `COOKIE_SAMESITE`, `COOKIE_SECURE`, `TRUST_PROXY` | preset | `lax`, `true` (prod), `1` |
 | `VITE_REALTIME_TRANSPORT` | optional | Client-only: `sse` or `socket` (auto-detects `sse` on `*.vercel.app`) |
+
+## MongoDB Atlas Network Access (Serverless)
+
+Vercel Functions use dynamic egress IPs. In MongoDB Atlas **Network Access**, add `0.0.0.0/0` to the IP Access List (and rely on strong SCRAM credentials + TLS).
+
+## Manual `CRON_SECRET` Verification
+
+```bash
+# Without or with wrong token -> expects 401 (or 503 if CRON_SECRET is unset)
+curl -i https://<your-app>.vercel.app/api/cron/cleanup-media
+
+# With valid Bearer token -> expects 200
+curl -i -H "Authorization: Bearer $CRON_SECRET" https://<your-app>.vercel.app/api/cron/cleanup-media
+```
