@@ -54,6 +54,15 @@ function Picker() {
   );
 }
 
+function ConnectedClock() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  return <><span className="size-2 rounded-full bg-success" /> Connected · {clock(now)}</>;
+}
+
 function Live({ broadcastId }) {
   const { user, setUser } = useAuth();
   const prefs = usePrefs();
@@ -61,11 +70,6 @@ function Live({ broadcastId }) {
   const [place, setPlace] = useState('none');
   const [survivalMode, setSurvivalMode] = useState(false);
   const [ttsLabel, setTtsLabel] = useState(null);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(t);
-  }, []);
   const id = `r-${user.id.slice(-10)}`;
   const { client, state } = useReceiver({ broadcastId, id, name: user.name, language, location: LOCATIONS[place][1] ?? undefined });
   const latestAlert = state.alerts?.find((a) => !a.superseded && a.verification !== 'rejected') ?? null;
@@ -100,7 +104,7 @@ function Live({ broadcastId }) {
         <div className="mr-auto">
           <h1 className="font-display text-2xl font-bold">{state.broadcast?.title ?? 'Joining broadcast'}</h1>
           <p className="flex items-center gap-1.5 text-sm text-muted" role="status">
-            {state.status === 'joined' && <><span className="size-2 rounded-full bg-success" /> Connected · {clock(now)}</>}
+            {state.status === 'joined' && <ConnectedClock />}
             {(state.status === 'connecting' || state.status === 'idle') && <><Loader2 size={14} className="animate-spin" aria-hidden /> Connecting…</>}
             {state.status === 'reconnecting' && <><Loader2 size={14} className="animate-spin text-warning" aria-hidden /> <span className="text-warning">Connection lost. Reconnecting; alerts you missed will be re-sent.</span></>}
             {state.status === 'ended' && <span className="text-warning">This broadcast has ended.</span>}

@@ -8,7 +8,7 @@ import { verifyHls } from '../services/media/rooms.js';
 import { asyncHandler, badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
 
 const defaultLoad = async (id) => {
-  const b = await Broadcast.findById(id);
+  const b = await Broadcast.findById(id).lean();
   return b ? { id: String(b._id), status: b.status, createdBy: b.createdBy ? String(b.createdBy) : null } : null;
 };
 
