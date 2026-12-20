@@ -33,37 +33,70 @@ function HealthRow({ title, status, detail }) {
 }
 
 function Health({ health }) {
+  const [cleaning, setCleaning] = useState(false);
   if (!health) return <Spinner label="Checking systems" />;
-  const { api: a, mongodb, redis, mail, bhashini, socketio, groq, streaming } = health;
+  const { api: a, mongodb, redis, mail, bhashini, cloudinary, socketio, groq, streaming } = health;
+  const runCleanup = async () => {
+    setCleaning(true);
+    try {
+      const { data } = await api.post('/admin/media/cleanup');
+      toast.success(`Cleaned ${data.deletedCount ?? 0} expired asset(s) (${Math.round((data.freedBytes ?? 0) / 1024)} KB freed)`);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setCleaning(false);
+    }
+  };
   return (
-    <ul>
-      <HealthRow title="API" status={a.status} detail={`Up ${Math.round(a.uptimeSec / 60)} min · ${a.env}`} />
-      <HealthRow title="MongoDB" status={mongodb.status} detail={mongodb.latencyMs != null ? `Ping ${mongodb.latencyMs} ms` : 'Not connected'} />
-      {redis && (
-        <HealthRow
-          title="Redis Cache"
-          status={redis.status}
-          detail={redis.mode === 'upstash' ? `Upstash REST${redis.latencyMs != null ? ` · ${redis.latencyMs} ms` : ''}` : redis.note ?? 'Bounded in-memory fallback'}
-        />
+    <div className="flex flex-col gap-3">
+      <ul>
+        <HealthRow title="API" status={a.status} detail={`Up ${Math.round(a.uptimeSec / 60)} min · ${a.env}`} />
+        <HealthRow title="MongoDB" status={mongodb.status} detail={mongodb.latencyMs != null ? `Ping ${mongodb.latencyMs} ms` : 'Not connected'} />
+        {redis && (
+          <HealthRow
+            title="Redis Cache"
+            status={redis.status}
+            detail={redis.mode === 'upstash' ? `Upstash REST${redis.latencyMs != null ? ` · ${redis.latencyMs} ms` : ''}` : redis.note ?? 'Bounded in-memory fallback'}
+          />
+        )}
+        {mail && (
+          <HealthRow
+            title="Email (Mail)"
+            status={mail.status}
+            detail={mail.note ?? `${mail.provider}${mail.sandbox ? ' (sandbox)' : ''}`}
+          />
+        )}
+        <HealthRow title="Socket.IO" status={socketio.status} detail={`${socketio.sockets} sockets · ${socketio.connectedReceivers} receivers · ${socketio.pendingDeliveries} pending deliveries`} />
+        <HealthRow title="Groq AI" status={groq.status} detail={groq.configured ? `Model ${groq.model}` : 'No API key: the labelled rule-based fallback is used'} />
+        {bhashini && (
+          <HealthRow
+            title="Bhashini (NMT/TTS/ASR)"
+            status={bhashini.status}
+            detail={bhashini.note ?? (bhashini.configured ? 'ULCA/Dhruva active' : 'Credentials unset')}
+          />
+        )}
+        {cloudinary && (
+          <HealthRow
+            title="Cloudinary (Media & 30d TTL)"
+            status={cloudinary.status}
+            detail={cloudinary.note ?? (cloudinary.configured ? `${cloudinary.retentionDays ?? 30}-day retention` : 'Credentials unset')}
+          />
+        )}
+        <HealthRow title="Streaming" status={streaming.status} detail={streaming.note ?? streaming.provider} />
+      </ul>
+      {cloudinary && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={cleaning}
+            onClick={runCleanup}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:border-primary hover:text-primary disabled:opacity-40"
+          >
+            {cleaning ? 'Cleaning…' : 'Clean expired >30d media'}
+          </button>
+        </div>
       )}
-      {mail && (
-        <HealthRow
-          title="Email (Mail)"
-          status={mail.status}
-          detail={mail.note ?? `${mail.provider}${mail.sandbox ? ' (sandbox)' : ''}`}
-        />
-      )}
-      <HealthRow title="Socket.IO" status={socketio.status} detail={`${socketio.sockets} sockets · ${socketio.connectedReceivers} receivers · ${socketio.pendingDeliveries} pending deliveries`} />
-      <HealthRow title="Groq AI" status={groq.status} detail={groq.configured ? `Model ${groq.model}` : 'No API key: the labelled rule-based fallback is used'} />
-      {bhashini && (
-        <HealthRow
-          title="Bhashini (NMT/TTS/ASR)"
-          status={bhashini.status}
-          detail={bhashini.note ?? (bhashini.configured ? 'ULCA/Dhruva active' : 'Credentials unset')}
-        />
-      )}
-      <HealthRow title="Streaming" status={streaming.status} detail={streaming.note ?? streaming.provider} />
-    </ul>
+    </div>
   );
 }
 

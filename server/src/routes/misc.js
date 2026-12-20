@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { LANGUAGE_CODES, buildQualityEvent, createEngineState, decide, signalHealthScore } from '@zerosignal/shared';
-import { Acknowledgment, AiUsage, Broadcast, DeliveryLog, EmergencyMessage, NetworkMetric, QualityEvent, ReceiverSession } from '../models/index.js';
+import { Acknowledgment, AiUsage, Broadcast, DeliveryLog, EmergencyMessage, MediaAsset, NetworkMetric, QualityEvent, ReceiverSession } from '../models/index.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { objectId, validate } from '../middleware/validate.js';
 import { computeAnalytics } from '../services/analytics.js';
@@ -49,6 +49,20 @@ export function aiRoutes({ ai, limiters, bhashini = null, cloudinary = null }) {
             const buf = Buffer.from(result.audioBase64, 'base64');
             const hashKey = `${req.body.lang}-${req.body.text.length}-${buf.length}`;
             const uploaded = await cloudinary.uploadTtsAudio({ buffer: buf, hashKey, lang: req.body.lang });
+            const expiresAt = new Date(Date.now() + (cloudinary.retentionDays || 30) * 86_400_000);
+            await MediaAsset.updateOne(
+              { publicId: uploaded.publicId },
+              {
+                $setOnInsert: {
+                  publicId: uploaded.publicId,
+                  resourceType: 'video',
+                  kind: 'tts_audio',
+                  bytes: uploaded.bytes || buf.length,
+                  expiresAt,
+                },
+              },
+              { upsert: true },
+            ).catch(() => {});
             return res.json({
               audioUrl: uploaded.audioUrl,
               mimeType: uploaded.mimeType,

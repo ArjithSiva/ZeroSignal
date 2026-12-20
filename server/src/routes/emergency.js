@@ -70,6 +70,19 @@ export function emergencyRoutes({ ai, signer, realtime, analysisCache, limiters,
       const analysisRecord = req.body.analysisId ? analysisCache.get(req.body.analysisId, req.user.id) : null;
       if (req.body.analysisId && !analysisRecord) throw badRequest('That analysis has expired — analyse the message again');
       const out = await createEmergencyMessage({ input: req.body, user: req.user, ai, signer, realtime, analysisRecord });
+      const msgObj = safe(out.message);
+      const cld = req.app.locals.cloudinary;
+      if (req.body.attachment?.publicId) {
+        const high = cld?.buildTierImageUrl?.(req.body.attachment.publicId, '720p') ?? null;
+        const low = cld?.buildTierImageUrl?.(req.body.attachment.publicId, '240p') ?? null;
+        msgObj.attachment = {
+          ...req.body.attachment,
+          deletedAt: null,
+          urls: { high, low },
+        };
+      }
+      if (req.body.isAllClear) msgObj.isAllClear = true;
+      if (req.body.resolvesAlertId) msgObj.resolvesAlertId = req.body.resolvesAlertId;
       if (out.message?.priority === 'CRITICAL' && req.app.locals.mailer) {
         dispatchCriticalDigestAsync({
           mailer: req.app.locals.mailer,
@@ -79,7 +92,7 @@ export function emergencyRoutes({ ai, signer, realtime, analysisCache, limiters,
         });
       }
       audit('ALERT_SENT', req, { targetId: String(out.message.id ?? out.message._id), meta: { broadcastId: String(out.message.broadcastId), priority: out.message.priority, category: out.message.category, supersedes: out.supersedes?.length ?? 0 } });
-      res.status(201).json({ message: safe(out.message), dispatch: out.dispatch, translationStatus: out.translationStatus, supersedes: out.supersedes });
+      res.status(201).json({ message: msgObj, dispatch: out.dispatch, translationStatus: out.translationStatus, supersedes: out.supersedes });
     }),
   );
 
