@@ -69,8 +69,8 @@ function Users({ users, me, reload }) {
     setBusy(true);
     try {
       const { data } = await api.post('/admin/users', form);
-      setInvite({ email: form.email, url: data.inviteUrl });
-      toast.success('Account created and invite sent');
+      setInvite({ email: form.email, url: data.inviteUrl, sandboxBlocked: Boolean(data.sandboxBlocked), mailNote: data.mailNote ?? null });
+      toast.success(data.sandboxBlocked ? 'Account created — share the setup link manually' : 'Account created and invite sent');
       setForm({ name: '', email: '', role: 'broadcaster' });
       reload();
     } catch (err) {
@@ -91,8 +91,8 @@ function Users({ users, me, reload }) {
     }
   };
   const resend = async (u) => {
-    const r = await act(() => api.post(`/admin/users/${u.id}/invite`), 'Invite sent');
-    if (r) setInvite({ email: u.email, url: r.data.inviteUrl });
+    const r = await act(() => api.post(`/admin/users/${u.id}/invite`), 'Invite processed');
+    if (r) setInvite({ email: u.email, url: r.data.inviteUrl, sandboxBlocked: Boolean(r.data.sandboxBlocked), mailNote: r.data.mailNote ?? null });
   };
   const copy = async () => {
     try {
@@ -157,6 +157,11 @@ function Users({ users, me, reload }) {
       {invite && (
         <div role="status" className="rounded-lg border border-line bg-surface p-3 text-sm">
           <p className="font-medium">Invite link for {invite.email}</p>
+          {invite.sandboxBlocked && (
+            <p className="mt-1 text-xs font-medium text-warning">
+              {invite.mailNote || 'Email delivery blocked by Resend sandbox sender (resend.dev). Share this one-time link manually or verify a sending domain.'}
+            </p>
+          )}
           <p className="mt-1 text-xs text-muted">Sent by email when mail is configured. If it is not, share this link yourself; it works once and expires in 72 hours.</p>
           <div className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 truncate rounded bg-canvas px-2 py-1 text-xs">{invite.url}</code><button type="button" onClick={copy} className={btn}><Copy size={12} aria-hidden /> Copy</button></div>
         </div>

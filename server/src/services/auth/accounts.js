@@ -15,6 +15,7 @@ import { checkPasswordPolicy } from './passwords.js';
 import { hashToken, newId, newOpaqueToken } from './tokens.js';
 import { generateSecret, otpauthUri, verifyTotp } from './totp.js';
 import { open, seal } from './secretbox.js';
+import { renderInviteEmail, renderPasswordResetEmail } from '../mail/templates.js';
 
 export const ROLES = ['admin', 'broadcaster', 'receiver'];
 const STAFF = new Set(['admin', 'broadcaster']);
@@ -50,6 +51,7 @@ export function createAccountService({ repos, config, mailer, hasher, now = () =
     role: u.role,
     preferredLanguage: u.preferredLanguage ?? 'en',
     theme: u.theme ?? null,
+    criticalEmailDigest: Boolean(u.criticalEmailDigest),
     twoFactorEnabled: Boolean(u.totp?.enabled),
     twoFactorAvailable: STAFF.has(u.role),
   });
@@ -179,7 +181,7 @@ export function createAccountService({ repos, config, mailer, hasher, now = () =
 
     async updateProfile(userId, patch, ctx = {}) {
       const allowed = {};
-      for (const k of ['preferredLanguage', 'theme', 'name', 'phone']) if (patch[k] !== undefined) allowed[k] = patch[k];
+      for (const k of ['preferredLanguage', 'theme', 'name', 'phone', 'criticalEmailDigest']) if (patch[k] !== undefined) allowed[k] = patch[k];
       const u = await users.update(userId, allowed);
       if (!u) throw notFound('Account not found');
       if (Object.keys(allowed).some((k) => k !== 'theme')) await log('PROFILE_UPDATED', { ...ctx, actorId: userId }, { targetId: userId, meta: { fields: Object.keys(allowed) } });
@@ -211,11 +213,11 @@ export function createAccountService({ repos, config, mailer, hasher, now = () =
       const token = newOpaqueToken();
       await authTokens.create({ id: newId(), userId: user.id, purpose: 'reset', tokenHash: hashToken(token), expiresAt: now() + A.resetTtlMinutes * MIN });
       await log('PASSWORD_RESET_REQUESTED', ctx, { targetId: user.id });
-      // Not awaited: SMTP latency would otherwise reveal which emails have accounts.
+      // Not awaited: mail latency or sandbox errors must never reveal which emails have accounts.
+      const resetMail = renderPasswordResetEmail({ name: user.name.split(' ')[0], resetUrl: mailLink('/reset-password', token), expiresMinutes: A.resetTtlMinutes });
       void Promise.resolve(mailer.send({
         to: user.email,
-        subject: 'Reset your ZeroSignal password',
-        text: `Hello ${user.name.split(' ')[0]},\n\nUse this link to choose a new password (valid for ${A.resetTtlMinutes} minutes):\n${mailLink('/reset-password', token)}\n\nIf you did not ask for this, ignore this message; your password has not changed.`,
+        ...resetMail,
       })).catch(() => {});
     },
 
@@ -241,8 +243,10 @@ export function createAccountService({ repos, config, mailer, hasher, now = () =
         failedLogins: 0, lockedUntil: null, totp: { enabled: false }, createdAt: now(),
       });
       await log('ACCOUNT_CREATED', { ...ctx, actorId: actor.id }, { targetId: user.id, meta: { role } });
-      const inviteUrl = await this.sendInvite(user, actor, ctx);
-      return { user: { ...view(user), invitePending: true }, inviteUrl };
+      const inv = await this.sendInvite(user, actor, ctx);
+      const inviteUrl = typeof inv === 'string' ? inv : inv.inviteUrl;
+      const extra = typeof inv === 'object' && inv.sandboxBlocked ? { sandboxBlocked: true, mailNote: inv.mailNote } : {};
+      return { user: { ...view(user), invitePending: true }, inviteUrl, ...extra };
     },
 
     async sendInvite(userOrId, actor, ctx = {}) {
@@ -253,11 +257,14 @@ export function createAccountService({ repos, config, mailer, hasher, now = () =
       await authTokens.create({ id: newId(), userId: user.id, purpose: 'invite', tokenHash: hashToken(token), expiresAt: now() + A.inviteTtlHours * 3_600_000 });
       const inviteUrl = mailLink('/setup-account', token);
       await log('INVITE_SENT', { ...ctx, actorId: actor?.id }, { targetId: user.id });
-      await mailer.send({
+      const inviteMail = renderInviteEmail({ name: user.name.split(' ')[0], role: user.role, inviteUrl, expiresHours: A.inviteTtlHours });
+      const mailResult = await mailer.send({
         to: user.email,
-        subject: 'Your ZeroSignal account is ready',
-        text: `Hello ${user.name.split(' ')[0]},\n\nAn administrator created a ${user.role} account for you. Set your password here (valid for ${A.inviteTtlHours} hours):\n${inviteUrl}\n`,
-      }).catch(() => {});
+        ...inviteMail,
+      }).catch(() => ({ delivered: false, sandboxBlocked: false }));
+      if (mailResult?.sandboxBlocked) {
+        return { inviteUrl, sandboxBlocked: true, mailNote: mailResult.note };
+      }
       return inviteUrl;
     },
 

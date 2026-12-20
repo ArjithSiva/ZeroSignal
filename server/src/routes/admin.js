@@ -86,8 +86,8 @@ export function adminRoutes({ config, ai, realtime, startedAt, limiters, account
     limiters.auth,
     validate({ body: z.object({ name: z.string().trim().min(2).max(80).transform((s) => sanitizeText(s, 80)), email: z.string().trim().toLowerCase().email().max(120), role: ROLE }) }),
     asyncHandler(async (req, res) => {
-      const { user, inviteUrl } = await accounts.createAccount(req.user, req.body, ctxOf(req));
-      res.status(201).json({ user, inviteUrl });
+      const { user, inviteUrl, sandboxBlocked, mailNote } = await accounts.createAccount(req.user, req.body, ctxOf(req));
+      res.status(201).json({ user, inviteUrl, ...(sandboxBlocked ? { sandboxBlocked, mailNote } : {}) });
     }),
   );
 
@@ -95,7 +95,11 @@ export function adminRoutes({ config, ai, realtime, startedAt, limiters, account
     '/users/:id/invite',
     limiters.auth,
     validate({ params: z.object({ id: objectId }) }),
-    asyncHandler(async (req, res) => res.json({ inviteUrl: await accounts.sendInvite(req.params.id, req.user, ctxOf(req)) })),
+    asyncHandler(async (req, res) => {
+      const inv = await accounts.sendInvite(req.params.id, req.user, ctxOf(req));
+      if (typeof inv === 'object' && inv.sandboxBlocked) return res.json(inv);
+      return res.json({ inviteUrl: typeof inv === 'string' ? inv : inv.inviteUrl });
+    }),
   );
 
   r.patch(

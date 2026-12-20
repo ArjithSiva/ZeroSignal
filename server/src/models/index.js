@@ -38,6 +38,7 @@ const userSchema = new Schema(
     invitePending: { type: Boolean, default: false },
     preferredLanguage: { type: String, enum: ['en', 'ta', 'hi', 'te'], default: 'en' },
     theme: { type: String, enum: ['light', 'dark', 'system'] },
+    criticalEmailDigest: { type: Boolean, default: false },
     phone: { type: String, maxlength: 20 },
     /** Only stored when the receiver chooses to share it at sign-up. */
     location: { lat: Number, lng: Number },

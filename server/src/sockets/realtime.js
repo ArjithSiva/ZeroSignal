@@ -54,7 +54,7 @@ const rooms = {
  * @param {number} [deps.graceMs]
  * @param {number[]} [deps.backoffMs]
  */
-export function createRealtime({ io, store, now = () => Date.now(), engineConfig = DEFAULT_CONFIG, graceMs = GRACE_MS, backoffMs }) {
+export function createRealtime({ io, store, cache = null, now = () => Date.now(), engineConfig = DEFAULT_CONFIG, graceMs = GRACE_MS, backoffMs }) {
   /** receiverId → receiver record */
   const receivers = new Map();
   /** broadcastId → Map(messageId → message) of live (unexpired, unsuperseded) alerts */
@@ -422,6 +422,10 @@ export function createRealtime({ io, store, now = () => Date.now(), engineConfig
         if (!p) return;
         const r = ownReceiver(socket, p.receiverId, ack);
         if (!r) return;
+        if (cache?.claimAckIdempotency) {
+          const fresh = await cache.claimAckIdempotency(`${p.messageId}:${r.id}:${p.status}`).catch(() => true);
+          if (!fresh) return ack?.({ ok: true, duplicate: true });
+        }
         const at = new Date(now());
         const location = p.location ?? r.location ?? undefined;
         await store.saveAck({ messageId: p.messageId, broadcastId: r.broadcastId, receiverId: r.id, userId: socket.user.id, status: p.status, location, at });
