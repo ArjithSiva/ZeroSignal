@@ -15,10 +15,13 @@ export default function Replay({ timeline }) {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(30);
 
-  useEffect(() => {
-    setT(bounds?.start ?? 0);
+  const start = bounds?.start ?? 0;
+  const [prevStart, setPrevStart] = useState(start);
+  if (start !== prevStart) {
+    setPrevStart(start);
+    setT(start);
     setPlaying(false);
-  }, [bounds?.start]);
+  }
 
   useEffect(() => {
     if (!playing || !bounds) return undefined;

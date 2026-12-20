@@ -74,7 +74,20 @@ export default function Dashboard() {
       setError(errorMessage(e));
     }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await api.get('/broadcasts', { params: { limit: 50 } });
+        if (cancelled) return;
+        setList(data.broadcasts);
+        setError('');
+      } catch (e) {
+        if (!cancelled) setError(errorMessage(e));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const pick = (id) => {
     setSelected(id);

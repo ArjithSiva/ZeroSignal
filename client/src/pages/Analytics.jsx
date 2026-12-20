@@ -113,6 +113,14 @@ export default function Analytics() {
     api.get('/broadcasts', { params: { limit: 100 } }).then((r) => setBroadcasts(r.data.broadcasts)).catch(() => {});
   }, []);
 
+  const [prevScope, setPrevScope] = useState(scope);
+  if (scope !== prevScope) {
+    setPrevScope(scope);
+    setData(null);
+    setTimeline(null);
+    setError('');
+  }
+
   const load = useCallback(async () => {
     setData(null);
     setTimeline(null);
@@ -126,7 +134,22 @@ export default function Analytics() {
       setError(errorMessage(e));
     }
   }, [scope]);
-  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const url = scope === 'global' ? '/analytics/global' : `/analytics/broadcasts/${scope}`;
+        const [a, t] = await Promise.all([api.get(url), scope === 'global' ? null : api.get(`/broadcasts/${scope}/timeline`)]);
+        if (cancelled) return;
+        setData(a.data);
+        setTimeline(t?.data ?? null);
+      } catch (e) {
+        if (!cancelled) setError(errorMessage(e));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [scope]);
 
   const header = (
     <div className="flex flex-wrap items-end gap-3">

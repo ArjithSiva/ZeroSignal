@@ -13,6 +13,14 @@ export default function CommandPalette({ open, onClose }) {
   const prefs = usePrefs();
   const [q, setQ] = useState('');
   const [i, setI] = useState(0);
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setQ('');
+      setI(0);
+    }
+  }
   const input = useRef(null);
   const ops = user?.role !== 'receiver';
 
@@ -43,12 +51,13 @@ export default function CommandPalette({ open, onClose }) {
 
   useEffect(() => {
     if (!open) return undefined;
-    setQ('');
-    setI(0);
-    setTimeout(() => input.current?.focus(), 0);
+    const focusTimer = setTimeout(() => input.current?.focus(), 0);
     const onEsc = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
+    return () => {
+      clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onEsc);
+    };
   }, [open, onClose]);
   if (!open) return null;
 

@@ -245,7 +245,22 @@ export default function Admin() {
     loadHealth();
   }, [loadHealth]);
 
-  useEffect(() => { loadAll(); }, [loadAll]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [o, u, m] = await Promise.all([api.get('/admin/overview'), api.get('/admin/users'), api.get('/auth/me')]);
+        if (cancelled) return;
+        setOverview(o.data);
+        setUsers(u.data.users);
+        setMe(m.data.user.id);
+      } catch (e) {
+        if (!cancelled) setError(errorMessage(e));
+      }
+      if (!cancelled) loadHealth();
+    })();
+    return () => { cancelled = true; };
+  }, [loadHealth]);
   useEffect(() => {
     const t = setInterval(loadHealth, 5000);
     return () => clearInterval(t);

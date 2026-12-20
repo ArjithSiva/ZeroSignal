@@ -23,6 +23,11 @@ export default function IngestPanel({ broadcast, live }) {
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [health, setHealth] = useState(null);
+  const [prevBroadcastId, setPrevBroadcastId] = useState(broadcast.id);
+  if (broadcast.id !== prevBroadcastId) {
+    setPrevBroadcastId(broadcast.id);
+    setHealth(null);
+  }
   const [hls, setHls] = useState(null);
   const handle = useRef(null);
   const preview = useRef(null);
@@ -30,8 +35,7 @@ export default function IngestPanel({ broadcast, live }) {
   useEffect(() => {
     api.get('/media/config').then((r) => setCfg(r.data)).catch(() => setCfg({ providers: [], chain: ['simulated'] }));
   }, []);
-  useEffect(() => () => { handle.current?.stop(); }, []);
-  useEffect(() => { handle.current?.stop(); handle.current = null; setHealth(null); }, [broadcast.id]);
+  useEffect(() => () => { handle.current?.stop(); handle.current = null; }, [broadcast.id]);
 
   useEffect(() => {
     if (!health) return undefined;

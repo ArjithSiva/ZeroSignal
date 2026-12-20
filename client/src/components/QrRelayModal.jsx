@@ -19,42 +19,62 @@ export default function QrRelayModal({ open, onClose, signedEntry, verifier }) {
   const streamRef = useRef(null);
   const rafIdRef = useRef(null);
 
-  const stopCamera = () => {
+  const stopCameraTracks = () => {
     if (rafIdRef.current !== null) {
       cancelAnimationFrame(rafIdRef.current);
       rafIdRef.current = null;
     }
     streamRef.current?.getTracks?.().forEach((t) => t.stop());
     streamRef.current = null;
+  };
+
+  const stopCamera = () => {
+    stopCameraTracks();
     setScanning(false);
   };
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevSignedEntry, setPrevSignedEntry] = useState(signedEntry);
+  if (open !== prevOpen || signedEntry !== prevSignedEntry) {
+    setPrevOpen(open);
+    setPrevSignedEntry(signedEntry);
     if (!open) {
-      stopCamera();
-      return undefined;
+      setScanning(false);
+    } else {
+      setTab(signedEntry ? 'share' : 'scan');
+      setScanResult(null);
+      setEncodeError('');
+      if (signedEntry) {
+        try {
+          setTokenInfo(encodeQrBundle(signedEntry));
+        } catch (err) {
+          setEncodeError(err.message);
+          setTokenInfo(null);
+          setQrUrl('');
+        }
+      }
     }
+  }
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let cancelled = false;
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
-    setTab(signedEntry ? 'share' : 'scan');
-    setScanResult(null);
-    setEncodeError('');
     if (signedEntry) {
       try {
         const info = encodeQrBundle(signedEntry);
-        setTokenInfo(info);
         QRCode.toDataURL(info.token, { width: 220, margin: 2, errorCorrectionLevel: 'L' })
-          .then(setQrUrl)
-          .catch(() => setEncodeError('Could not render QR image on this device. Copy the token below instead.'));
-      } catch (err) {
-        setEncodeError(err.message);
-        setTokenInfo(null);
-        setQrUrl('');
+          .then((url) => { if (!cancelled) setQrUrl(url); })
+          .catch(() => { if (!cancelled) setEncodeError('Could not render QR image on this device. Copy the token below instead.'); });
+      } catch {
+        // encodeError already set during render sync above
       }
     }
     return () => {
+      cancelled = true;
       window.removeEventListener('keydown', onKey);
-      stopCamera();
+      stopCameraTracks();
     };
   }, [open, signedEntry, onClose]);
 
