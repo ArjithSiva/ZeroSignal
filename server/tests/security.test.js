@@ -43,7 +43,7 @@ describe('authentication (JWT)', () => {
 
   it('rejects malformed, tampered, expired, wrong-secret and alg:none tokens', async () => {
     const good = tokenFor('admin');
-    const [h, p, s] = good.split('.');
+    const [h, _p, s] = good.split('.');
     const forgedPayload = Buffer.from(JSON.stringify({ sub: 'a'.repeat(24), role: 'admin', name: 'x', email: 'x@x' })).toString('base64url');
     const attempts = {
       'garbage': 'Bearer not-a-jwt',

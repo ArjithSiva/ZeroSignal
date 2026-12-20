@@ -42,7 +42,7 @@ export function createMongoAccountRepos() {
     findByEmail: async (email) => userRec(await User.findOne({ email: String(email).toLowerCase() }).select(SECRET_FIELDS).lean()),
     findById: async (id) => (oid(id) ? userRec(await User.findById(oid(id)).select(SECRET_FIELDS).lean()) : null),
     create: async (data) => {
-      const { createdAt, ...rest } = data;
+      const { createdAt: _createdAt, ...rest } = data;
       const d = await User.create({ ...toDbPatch(rest) });
       return userRec((await User.findById(d._id).select(SECRET_FIELDS).lean()));
     },

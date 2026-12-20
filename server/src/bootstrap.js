@@ -52,7 +52,7 @@ export async function ensureBootstrapAdmin({ config, env = process.env, log = co
   return { action, inviteUrl };
 }
 
-export async function seedOnBoot({ env = process.env, log = console, config, models } = {}) {
+export async function seedOnBoot({ env = process.env, log = console, config, models: _models } = {}) {
   if (!truthy(env.SEED_ON_BOOT)) return { action: 'disabled' };
   const emailDomain = (env.SEED_EMAIL_DOMAIN ?? '').trim().toLowerCase();
   if (!DOMAIN_RE.test(emailDomain)) {

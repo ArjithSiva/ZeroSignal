@@ -12,7 +12,7 @@ import { purgeExpiredCloudinaryMedia } from '../services/media/cleanup.js';
 const DB_STATES = { 0: 'down', 1: 'up', 2: 'connecting', 3: 'disconnecting' };
 
 /** Live status of every subsystem, for the System Health panel. */
-export async function collectHealth({ config, ai, realtime, startedAt, media, cache }) {
+export async function collectHealth({ config, ai: _ai, realtime, startedAt, media, cache }) {
   const dbState = DB_STATES[mongoose.connection.readyState] ?? 'down';
   let dbLatencyMs = null;
   if (dbState === 'up') {

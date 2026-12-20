@@ -9,7 +9,6 @@ export function notFoundHandler(req, _res, next) {
  * Central error handler. Never leaks stack traces, driver messages or secrets in production;
  * unknown errors are reported as a generic 500 and logged server-side only.
  */
-// eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, _next) {
   const cfg = req.app?.locals?.config ?? config;
   if (err instanceof AppError) {
