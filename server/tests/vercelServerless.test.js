@@ -1,6 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import request from 'supertest';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+vi.mock('../src/services/media/cleanup.js', () => ({
+  purgeExpiredCloudinaryMedia: vi.fn(async () => ({ scanned: 0, deleted: 0, failed: 0 })),
+}));
+
+import { createApp } from '../src/app.js';
 import { connectMongoCached, resetMongoCacheForTests } from '../src/db.js';
 import {
   getServerlessApp,
@@ -76,5 +83,26 @@ describe('Phase 14A: Vercel serverless foundation', () => {
     ]);
     const swHeader = cfg.headers.find((h) => h.source === '/sw.js');
     expect(swHeader?.headers.some((x) => x.key === 'Cache-Control' && x.value.includes('no-store'))).toBe(true);
+  });
+
+  it('enforces fail-closed auth on /api/cron/cleanup-media (503 unset, 401 bad token, 200 valid)', async () => {
+    const baseDeps = {
+      ai: { enabled: false },
+      signer: { algorithm: 'Ed25519', publicKeyB64: '', verify: () => false },
+      realtime: { dispatchMessage: async () => ({}) },
+      cloudinary: { configured: false },
+    };
+
+    const appNoSecret = createApp({ ...baseDeps, config: { ... (await import('../src/config/env.js')).config, cronSecret: '' } });
+    const res503 = await request(appNoSecret).get('/api/cron/cleanup-media');
+    expect(res503.status).toBe(503);
+
+    const appWithSecret = createApp({ ...baseDeps, config: { ... (await import('../src/config/env.js')).config, cronSecret: 'top-secret-cron-123' } });
+    const res401 = await request(appWithSecret).get('/api/cron/cleanup-media').set('Authorization', 'Bearer wrong');
+    expect(res401.status).toBe(401);
+
+    const res200 = await request(appWithSecret).get('/api/cron/cleanup-media').set('Authorization', 'Bearer top-secret-cron-123');
+    expect(res200.status).toBe(200);
+    expect(res200.body).toHaveProperty('deleted');
   });
 });

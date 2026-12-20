@@ -2,6 +2,7 @@
  * Serverless-safe Express app factory for Vercel Functions.
  * Never calls `httpServer.listen()`, never spawns local FFmpeg HLS, and uses cached Mongoose pooling.
  */
+import express from 'express';
 import mongoose from 'mongoose';
 import { config } from './config/env.js';
 import { createApp } from './app.js';
@@ -52,7 +53,7 @@ export function getServerlessApp({ env = process.env } = {}) {
   });
 
   const mediaConfig = isHlsDisabledOnServerless(env)
-    ? { ...config, hls: { ...(config.hls ?? {}), enabled: false, baseUrl: '' } }
+    ? { ...config, media: { ...config.media, hls: { ...(config.media?.hls ?? {}), enabled: false, baseUrl: '' } } }
     : config;
   const media = createMediaService({ config: mediaConfig });
   const cloudinary = createCloudinaryService(config.cloudinary);
@@ -60,10 +61,12 @@ export function getServerlessApp({ env = process.env } = {}) {
 
   mongoose.set('bufferTimeoutMS', 4000);
 
-  const app = createApp({ config, ai, signer, realtime, media, cache, bhashini, cloudinary });
-  app.set('trust proxy', 1);
+  const innerApp = createApp({ config, ai, signer, realtime, media, cache, bhashini, cloudinary });
+  innerApp.set('trust proxy', 1);
 
-  // Ensure DB is connected before API handlers run (skip lightweight health probes).
+  const app = express();
+  app.set('trust proxy', 1);
+  // Ensure DB is connected BEFORE any createApp() route runs (skip lightweight health probes).
   app.use('/api', async (req, _res, next) => {
     if (req.path === '/health') return next();
     if (!config.mongoUriConfigured) return next();
@@ -74,6 +77,7 @@ export function getServerlessApp({ env = process.env } = {}) {
     }
     return next();
   });
+  app.use(innerApp);
 
   cachedApp = app;
   return app;
