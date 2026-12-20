@@ -13,7 +13,7 @@ import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { broadcastRoutes } from './routes/broadcasts.js';
 import { emergencyRoutes } from './routes/emergency.js';
-import { aiRoutes, alertRoutes, analyticsRoutes, networkRoutes } from './routes/misc.js';
+import { aiRoutes, alertRoutes, analyticsRoutes, mediaAttachmentRoutes, networkRoutes } from './routes/misc.js';
 import { createAnalysisCache } from './services/analysisCache.js';
 import { createAccountService } from './services/auth/accounts.js';
 import { createMongoAccountRepos } from './services/auth/accountRepos.js';
@@ -88,6 +88,7 @@ export function createApp({
   app.use('/api/auth', authRoutes({ config, limiters, accounts }));
   app.use('/api/broadcasts', broadcastRoutes({ realtime, media, audit: (t, req, x) => app.locals.audit(t, req, x) }));
   app.use('/api/media', mediaRoutes({ media, audit: (type, req, extra) => app.locals.audit(type, req, extra) }));
+  app.use('/api/media', mediaAttachmentRoutes({ cloudinary, limiters }));
   app.use('/media/hls', hlsStaticRoute({ media, config }));
   app.use('/api/emergency', emergencyRoutes({ ai, signer, realtime, analysisCache, limiters, audit: (t, req, x) => app.locals.audit(t, req, x) }));
   app.use('/api/ai', aiRoutes({ ai, limiters, bhashini, cloudinary }));

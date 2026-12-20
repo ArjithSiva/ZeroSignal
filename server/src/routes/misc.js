@@ -116,6 +116,65 @@ export function aiRoutes({ ai, limiters, bhashini = null, cloudinary = null }) {
   return r;
 }
 
+// ───────────────────────── Hazard photo attachment ─────────────────────────
+export function mediaAttachmentRoutes({ cloudinary = null, limiters }) {
+  const r = Router();
+  r.use(authenticate, requireRole('broadcaster', 'admin'));
+  const MAX_B64 = Math.ceil((3.5 * 1024 * 1024 * 4) / 3) + 128;
+
+  r.post(
+    '/attachment',
+    limiters.general,
+    validate({
+      body: z.object({
+        imageBase64: z.string().min(16).max(MAX_B64),
+        mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+        altText: z.string().trim().max(240).optional(),
+      }),
+    }),
+    asyncHandler(async (req, res) => {
+      if (!cloudinary?.configured) {
+        return res.status(503).json({ error: { code: 'MEDIA_NOT_CONFIGURED', message: 'Cloudinary is not configured on this server.' } });
+      }
+      const buffer = Buffer.from(req.body.imageBase64, 'base64');
+      if (buffer.length > 3.5 * 1024 * 1024) {
+        return res.status(413).json({ error: { code: 'FILE_TOO_LARGE', message: 'Image exceeds the 3.5 MB upload limit.' } });
+      }
+      const uploaded = await cloudinary.uploadHazardPhoto({
+        buffer,
+        mimeType: req.body.mimeType,
+        altText: req.body.altText || '',
+      });
+      const expiresAt = new Date(Date.now() + (cloudinary.retentionDays || 30) * 86_400_000);
+      await MediaAsset.updateOne(
+        { publicId: uploaded.publicId },
+        {
+          $setOnInsert: {
+            publicId: uploaded.publicId,
+            resourceType: 'image',
+            kind: 'hazard_photo',
+            bytes: uploaded.bytes || buffer.length,
+            expiresAt,
+          },
+        },
+        { upsert: true },
+      ).catch(() => {});
+      return res.status(201).json({
+        publicId: uploaded.publicId,
+        highUrl: uploaded.previewUrl,
+        lowUrl: uploaded.lowResUrl,
+        bytes: uploaded.bytes,
+        width: uploaded.width,
+        height: uploaded.height,
+        mimeType: uploaded.mimeType,
+        altText: uploaded.altText,
+      });
+    }),
+  );
+
+  return r;
+}
+
 // ───────────────────────── Alert integrity ─────────────────────────
 export function alertRoutes({ signer }) {
   const r = Router();

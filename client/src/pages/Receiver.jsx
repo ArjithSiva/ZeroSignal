@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useReceiver } from '../hooks/useReceiver.js';
 import { api, errorMessage } from '../lib/api.js';
 import { unlockAudio, playAlertTts } from '../lib/audio.js';
+import { selectAttachmentUrl } from '../lib/mediaDisplay.js';
 import { setPref, usePrefs } from '../lib/prefs.js';
 import { clock } from '../lib/ui.js';
 
@@ -68,6 +69,7 @@ function Live({ broadcastId }) {
     state.cached?.signed?.[language] ??
     state.cached?.signed?.en ??
     null;
+  const attachmentUrl = selectAttachmentUrl(latestAlert?.attachment, state.tier, survivalMode);
 
   const changeLanguage = async (l) => {
     setLanguage(l);

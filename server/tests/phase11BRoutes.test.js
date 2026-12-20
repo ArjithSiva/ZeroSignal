@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import { adminRoutes } from '../src/routes/admin.js';
+import { mediaAttachmentRoutes } from '../src/routes/misc.js';
 
 function makeTestApp(envOverrides = {}) {
   const config = loadConfig({ NODE_ENV: 'development', ...envOverrides });
@@ -59,5 +60,11 @@ describe('Phase 11B — cron cleanup & admin media routes', () => {
     });
     const paths = router.stack.filter((l) => l.route).map((l) => l.route.path);
     expect(paths).toContain('/media/cleanup');
+  });
+
+  it('registers POST /attachment on mediaAttachmentRoutes', () => {
+    const r = mediaAttachmentRoutes({ cloudinary: null, limiters: { general: (_q, _s, n) => n() } });
+    const paths = r.stack.filter((l) => l.route).map((l) => l.route.path);
+    expect(paths).toContain('/attachment');
   });
 });

@@ -32,6 +32,7 @@ export default function Composer({ broadcast, disabled }) {
   const [translateTo, setTranslateTo] = useState(['ta', 'hi', 'te']);
   const [expiry, setExpiry] = useState(60);
   const [zoneKey, setZoneKey] = useState('none');
+  const [isAllClear, setIsAllClear] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recRef, setRecRef] = useState(null);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -128,6 +129,7 @@ export default function Composer({ broadcast, disabled }) {
         expiresInMinutes: expiry,
         ...(analysis?.analysisId ? { analysisId: analysis.analysisId } : {}),
         ...(presetKey ? { presetKey } : { translateTo }),
+        ...(isAllClear ? { isAllClear: true } : {}),
         ...(ZONES[zoneKey][1] ? { zone: ZONES[zoneKey][1] } : {}),
       };
       const { data } = await api.post('/emergency', body);
