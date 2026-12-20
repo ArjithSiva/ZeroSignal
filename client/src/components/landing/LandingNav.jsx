@@ -72,7 +72,9 @@ export default function LandingNav() {
               <span>Install</span>
             </button>
           )}
-          <ThemeToggle />
+          <div className="hidden sm:flex">
+            <ThemeToggle />
+          </div>
           {user ? (
             <Link
               to={homeFor(user.role)}
@@ -150,6 +152,10 @@ export default function LandingNav() {
                 </Link>
               </div>
             )}
+            <div className="mt-2 flex items-center justify-between border-t border-line pt-3 sm:hidden">
+              <span className="text-xs font-medium text-muted">Theme</span>
+              <ThemeToggle />
+            </div>
           </div>
         </nav>
       )}

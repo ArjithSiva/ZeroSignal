@@ -142,3 +142,25 @@ describe('fixed conditions', () => {
     expect(client.getSnapshot().control.source).toBe('fixed');
   });
 });
+
+describe('broadcast:status (SSE)', () => {
+  it('transitions LIVE -> ENDED on matching broadcast:status and ignores mismatched IDs', async () => {
+    const { socket, client } = setup();
+    await client.join();
+    expect(client.getSnapshot().broadcast.status).toBe('LIVE');
+
+    // Mismatched broadcast ID is ignored
+    socket.trigger('broadcast:status', { id: 'other-broadcast-id', status: 'ENDED' });
+    expect(client.getSnapshot().status).toBe('joined');
+
+    // Matching broadcast ID updates to ENDED
+    socket.trigger('broadcast:status', { id: 'b'.repeat(24), status: 'ENDED' });
+    expect(client.getSnapshot().status).toBe('ended');
+    expect(client.getSnapshot().broadcast.status).toBe('ENDED');
+
+    // Matching LIVE status updates broadcast metadata
+    socket.trigger('broadcast:status', { id: 'b'.repeat(24), status: 'LIVE', title: 'Updated' });
+    expect(client.getSnapshot().broadcast.status).toBe('LIVE');
+    expect(client.getSnapshot().broadcast.title).toBe('Updated');
+  });
+});

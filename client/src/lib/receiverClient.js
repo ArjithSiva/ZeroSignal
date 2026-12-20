@@ -174,6 +174,23 @@ export function createReceiverClient(opts) {
   });
   on('broadcast:stop', () => set({ status: 'ended' }));
   on('broadcast:start', (b) => set((s) => ({ broadcast: { ...(s.broadcast ?? {}), ...b } })));
+  on('broadcast:status', (payload) => {
+    if (!payload) return;
+    const incomingId = String(payload.id ?? payload.broadcastId ?? '');
+    const currentId = String(snap.broadcast?.id ?? snap.broadcast?._id ?? '');
+    if (incomingId && currentId && incomingId !== currentId) return;
+    const nextStatus = String(payload.status ?? '').toUpperCase();
+    if (nextStatus === 'ENDED') {
+      set((s) => ({
+        status: 'ended',
+        broadcast: s.broadcast ? { ...s.broadcast, ...payload, status: 'ENDED' } : s.broadcast,
+      }));
+    } else if (nextStatus === 'LIVE') {
+      set((s) => ({
+        broadcast: { ...(s.broadcast ?? {}), ...payload, status: 'LIVE' },
+      }));
+    }
+  });
   on('network:control', ({ command }) => applyCommand(command));
   on('connect', () => {
     if (snap.status === 'reconnecting' || snap.status === 'connecting') join().catch(() => {});

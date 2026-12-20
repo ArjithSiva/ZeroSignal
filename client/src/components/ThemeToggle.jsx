@@ -27,7 +27,7 @@ export default function ThemeToggle({ labels = false }) {
             aria-label={`${label} theme`}
             title={`${label} theme`}
             onClick={() => setMode(id)}
-            className={`relative inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${on ? 'text-on-primary' : 'text-muted hover:text-ink'}`}
+            className={`relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors sm:min-h-8 sm:min-w-0 sm:px-2 ${on ? 'text-on-primary' : 'text-muted hover:text-ink'}`}
           >
             {on && (
               <motion.span

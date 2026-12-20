@@ -315,12 +315,12 @@ export function LandingFooter() {
             Adaptive emergency broadcasting for unreliable networks. Network conditions shown on this page are simulated for demonstration; core engine, signatures, and offline caching are real.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-4 text-sm">
-          <Link to="/login" className="text-muted hover:text-primary">Sign in</Link>
-          <Link to="/register" className="text-muted hover:text-primary">Register</Link>
-          <a href="#features" className="text-muted hover:text-primary">Features</a>
-          <a href="#architecture" className="text-muted hover:text-primary">Architecture</a>
-          <a href="#honesty" className="text-muted hover:text-primary">Real vs. Sim</a>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <Link to="/login" className="inline-flex min-h-11 items-center text-muted hover:text-primary sm:min-h-0">Sign in</Link>
+          <Link to="/register" className="inline-flex min-h-11 items-center text-muted hover:text-primary sm:min-h-0">Register</Link>
+          <a href="#features" className="inline-flex min-h-11 items-center text-muted hover:text-primary sm:min-h-0">Features</a>
+          <a href="#architecture" className="inline-flex min-h-11 items-center text-muted hover:text-primary sm:min-h-0">Architecture</a>
+          <a href="#honesty" className="inline-flex min-h-11 items-center text-muted hover:text-primary sm:min-h-0">Real vs. Sim</a>
           <ThemeToggle />
         </div>
       </div>
