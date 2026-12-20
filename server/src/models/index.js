@@ -110,6 +110,17 @@ const emergencyMessageSchema = new Schema(
     sentAt: { type: Date, index: true },
     expiresAt: Date,
     supersededBy: ref('EmergencyMessage'),
+    resolvesAlertId: ref('EmergencyMessage'),
+    isAllClear: { type: Boolean, default: false },
+    attachment: new Schema({
+      publicId: { type: String, default: null },
+      altText: { type: String, default: '', maxlength: 240 },
+      bytes: { type: Number, default: 0 },
+      mimeType: { type: String, default: '' },
+      width: { type: Number, default: null },
+      height: { type: Number, default: null },
+      deletedAt: { type: Date, default: null },
+    }, { _id: false }),
     seedBatchId: seedField(),
   },
   opts,
@@ -264,6 +275,18 @@ const auditLogSchema = new Schema(
 auditLogSchema.index({ at: -1 });
 auditLogSchema.index({ at: 1 }, { expireAfterSeconds: Math.max(1, Number.parseInt(process.env.AUDIT_RETENTION_DAYS ?? '365', 10) || 365) * 86_400 });
 
+const mediaAssetSchema = new Schema(
+  {
+    publicId: { type: String, required: true, unique: true },
+    resourceType: { type: String, enum: ['image', 'video'], required: true },
+    kind: { type: String, enum: ['hazard_photo', 'tts_audio'], required: true },
+    alertId: { ...ref('EmergencyMessage'), index: true },
+    bytes: { type: Number, default: 0 },
+    expiresAt: { type: Date, required: true, index: true },
+  },
+  { timestamps: { createdAt: true, updatedAt: false }, versionKey: false },
+);
+
 const get = (name, schema, collection) => models[name] || model(name, schema, collection);
 
 export const User = get('User', userSchema, 'users');
@@ -278,6 +301,7 @@ export const Acknowledgment = get('Acknowledgment', acknowledgmentSchema, 'ackno
 export const RefreshToken = get('RefreshToken', refreshTokenSchema, 'refreshTokens');
 export const AuthToken = get('AuthToken', authTokenSchema, 'authTokens');
 export const AuditLog = get('AuditLog', auditLogSchema, 'auditLogs');
+export const MediaAsset = get('MediaAsset', mediaAssetSchema, 'mediaAssets');
 
 /** Collections that can carry seeded documents (see seed/index.js). */
 export const ALL_MODELS = { User, Broadcast, EmergencyMessage, NetworkMetric, QualityEvent, ReceiverSession, DeliveryLog, AiUsage, Acknowledgment };

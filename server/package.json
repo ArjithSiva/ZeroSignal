@@ -12,6 +12,7 @@
     "seed:clean": "node --env-file-if-exists=.env src/seed/run.js clean",
     "test": "vitest run",
     "media:hls": "node --env-file-if-exists=.env scripts/hls-ladder.mjs",
+    "media:cleanup": "node --env-file-if-exists=.env scripts/cleanupMedia.js",
     "admin:create": "node --env-file-if-exists=.env src/seed/createAdmin.js"
   },
   "dependencies": {
@@ -20,6 +21,7 @@
     "@upstash/redis": "^1.41.1",
     "@zerosignal/shared": "*",
     "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.12.0",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",

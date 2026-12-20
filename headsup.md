@@ -59,6 +59,7 @@ Plan of record: [zerosignal_implementation_plan.md](zerosignal_implementation_pl
 | Deploy Blockers | Restore `bcryptjs@^2.4.3`, Render `singapore` region & `RATE_LIMIT_MAX=1500`, clean-install & prod boot verification | Done (`fix-deploy-blockers`, merged to `main`) |
 | Phase 9 (v2) | Infrastructure Backbone: Upstash Redis REST (`@upstash/redis`, `@upstash/ratelimit`) + Resend Email (sandbox-safe `403`, templates) + `CRON_SECRET` + Admin Health | Done (`v2-phase-9-infra`; **31/31 files, 551/551 tests**, build 5.13s) |
 | Phase 10B (v2) | Wired `dispatchCriticalDigestAsync()`, `playAlertTts()` + 7-lang offline markers (`Receiver.jsx`), visible **Dictate (15s)** ASR mic (`Composer.jsx`), visible **Generate AI Summary** button & printable card (`Analytics.jsx`) | Done (`v2-phase-10-bhashini-ai`; **34/34 files, 563/563 tests**, build 5.78s) |
+| Phase 11A (v2) | Cloudinary v2 SDK, `cloudinary.js` (tier-adaptive URLs, `<= 3.5 MB` MIME validation, 30d TTL tag), `MediaAsset` model, `cleanup.js` + `media:cleanup` CLI, `collectHealth()` row | Done (`v2-phase-11-cloudinary`; **35/35 files, 568/568 tests**, build 4.92s) |
 
 ---
 

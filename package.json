@@ -19,6 +19,7 @@
     "test": "npm run test -w shared && npm run test -w server && npm run test -w client",
     "build": "npm run build -w client",
     "media:hls": "npm run media:hls -w server",
+    "media:cleanup": "npm run media:cleanup -w server",
     "admin:create": "npm run admin:create -w server --"
   },
   "devDependencies": {

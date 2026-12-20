@@ -50,6 +50,8 @@ export async function collectHealth({ config, ai, realtime, startedAt, media, ca
       ? await cache.health()
       : { status: config.redis?.configured ? 'up' : 'fallback', configured: Boolean(config.redis?.configured), mode: config.redis?.configured ? 'upstash' : 'memory', note: config.redis?.configured ? 'Upstash Redis REST configured.' : 'Using bounded in-memory cache and rate limits.' };
     const bhashiniConfigured = Boolean(config.bhashini?.configured);
+    const cloudinaryConfigured = Boolean(config.cloudinary?.configured);
+    const retentionDays = config.cloudinary?.retentionDays ?? 30;
     return {
       checkedAt: new Date(),
       api: { status: 'up', uptimeSec: Math.round((Date.now() - startedAt) / 1000), env: config.nodeEnv },
@@ -63,6 +65,14 @@ export async function collectHealth({ config, ai, realtime, startedAt, media, ca
         note: bhashiniConfigured
           ? 'Bhashini ULCA/Dhruva configured for NMT, TTS, and ASR across 7 languages.'
           : 'No Bhashini credentials — falling back to Groq, Gemini, and device speech.',
+      },
+      cloudinary: {
+        status: cloudinaryConfigured ? 'up' : 'fallback',
+        configured: cloudinaryConfigured,
+        retentionDays,
+        note: cloudinaryConfigured
+          ? `Cloudinary configured with ${retentionDays}-day automatic retention cleanup.`
+          : 'No Cloudinary credentials — hazard photos disabled and TTS falls back to inline audio.',
       },
       socketio: { status: 'up', ...rt },
       groq: { status: groqConfigured ? (last && !last.ok && last.source === 'fallback' ? 'degraded' : 'up') : 'fallback', configured: groqConfigured, model: config.groq.model, note: groqNote, lastCall: last ? { at: last.at, ok: last.ok, kind: last.kind } : null },

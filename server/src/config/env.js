@@ -44,7 +44,7 @@ export function assertSafeSeedDb(dbName, { allowOverride = false } = {}) {
  */
 export function loadConfig(rawEnv = process.env) {
   const env = { ...rawEnv };
-  for (const k of ['JWT_SECRET', 'ALERT_SIGNING_SEED', 'MONGODB_URI', 'MONGODB_DB_NAME', 'CLIENT_ORIGINS', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'MAIL_API_KEY', 'CRON_SECRET', 'BHASHINI_USER_ID', 'BHASHINI_API_KEY', 'BHASHINI_PIPELINE_ID']) if (env[k] != null) env[k] = clean(env[k]);
+  for (const k of ['JWT_SECRET', 'ALERT_SIGNING_SEED', 'MONGODB_URI', 'MONGODB_DB_NAME', 'CLIENT_ORIGINS', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'MAIL_API_KEY', 'CRON_SECRET', 'BHASHINI_USER_ID', 'BHASHINI_API_KEY', 'BHASHINI_PIPELINE_ID', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']) if (env[k] != null) env[k] = clean(env[k]);
   const nodeEnv = env.NODE_ENV || 'development';
   const isProd = nodeEnv === 'production';
   const warnings = [];
@@ -182,6 +182,13 @@ export function loadConfig(rawEnv = process.env) {
       inferenceUrl: env.BHASHINI_INFERENCE_URL || 'https://dhruva-api.bhashini.gov.in/services/inference/pipeline',
       timeoutMs: toInt(env.BHASHINI_TIMEOUT_MS, 10_000),
       configured: Boolean(env.BHASHINI_USER_ID && env.BHASHINI_API_KEY),
+    },
+    cloudinary: {
+      cloudName: env.CLOUDINARY_CLOUD_NAME || '',
+      apiKey: env.CLOUDINARY_API_KEY || '',
+      apiSecret: env.CLOUDINARY_API_SECRET || '',
+      retentionDays: Math.max(1, toInt(env.MEDIA_RETENTION_DAYS, 30)),
+      configured: Boolean(env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET),
     },
     rateLimit: {
       windowMs: toInt(env.RATE_LIMIT_WINDOW_MS, 60_000),
