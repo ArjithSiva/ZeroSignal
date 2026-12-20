@@ -156,7 +156,10 @@ export async function createEmergencyMessage({ input, user, ai, signer, realtime
   const dispatch = await realtime.dispatchMessage(wire);
   try {
     await Promise.race([
-      publishRealtimeEvent('alert:received', { alert: wire }),
+      Promise.all([
+        publishRealtimeEvent('alert:received', { alert: wire }),
+        ...supersedes.map((oldId) => publishRealtimeEvent('alert:superseded', { oldId, newId: String(_id) })),
+      ]),
       new Promise((resolve) => setTimeout(resolve, 1500)),
     ]);
   } catch {

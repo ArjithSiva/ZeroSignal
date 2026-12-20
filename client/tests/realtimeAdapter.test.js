@@ -65,25 +65,58 @@ describe('Phase 14B: Client SSE realtime adapter', () => {
     adapter.close();
   });
 
-  it('createSseSocketShim delivers alert:received to socket listeners and closes cleanly', () => {
+  it('createSseSocketShim delivers named SSE events (alert:received, alert:superseded, broadcast:status) and exposes socket surface', () => {
     const listeners = new Map();
     const closeSpy = vi.fn();
+    let instance;
     class FakeEventSource {
-      constructor() { this.close = closeSpy; }
-      addEventListener(ev, fn) { listeners.set(ev, fn); }
+      constructor() {
+        this.close = closeSpy;
+        instance = this;
+      }
+      addEventListener(ev, fn) {
+        listeners.set(ev, fn);
+      }
     }
 
     const shim = createSseSocketShim({ EventSourceImpl: FakeEventSource });
     const received = vi.fn();
+    const superseded = vi.fn();
+    const status = vi.fn();
+    const onConnect = vi.fn();
+
     shim.on('alert:received', received);
+    shim.on('alert:superseded', superseded);
+    shim.on('broadcast:status', status);
+    shim.once('connect', onConnect);
+
+    instance.onopen?.();
+    expect(shim.connected).toBe(true);
+    expect(onConnect).toHaveBeenCalledTimes(1);
 
     listeners.get('alert:received')({
       lastEventId: '300-1',
       data: JSON.stringify({ alert: { id: 'a3', priority: 'CRITICAL' } }),
     });
+    listeners.get('alert:superseded')({
+      lastEventId: '300-2',
+      data: JSON.stringify({ oldId: 'a2', newId: 'a3' }),
+    });
+    listeners.get('broadcast:status')({
+      lastEventId: '300-3',
+      data: JSON.stringify({ status: 'ENDED' }),
+    });
 
     expect(received).toHaveBeenCalledWith({ alert: { id: 'a3', priority: 'CRITICAL' } });
-    shim.close();
+    expect(superseded).toHaveBeenCalledWith({ oldId: 'a2', newId: 'a3' });
+    expect(status).toHaveBeenCalledWith({ status: 'ENDED' });
+
+    const ackCb = vi.fn();
+    shim.emit('alert:ack', { messageId: 'a3' }, ackCb);
+    expect(ackCb).toHaveBeenCalledWith({ ok: true, serverless: true, event: 'alert:ack' });
+
+    shim.disconnect();
+    expect(shim.connected).toBe(false);
     expect(closeSpy).toHaveBeenCalledTimes(1);
   });
 });

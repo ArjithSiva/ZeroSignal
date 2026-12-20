@@ -51,6 +51,7 @@ function heal(s) {
  */
 export function createSseSocketShim(adapterOpts = {}) {
   const listeners = new Map();
+  let connected = false;
   const dispatchLocal = (event, payload) => {
     const fns = listeners.get(event);
     if (!fns) return;
@@ -59,28 +60,62 @@ export function createSseSocketShim(adapterOpts = {}) {
   const adapter = createSseRealtimeAdapter({
     ...adapterOpts,
     onEvent: (event, payload) => {
-      dispatchLocal(event, payload?.alert ? payload : { alert: payload });
+      if (event === 'alert:received') {
+        dispatchLocal(event, payload?.alert ? payload : { alert: payload });
+      } else {
+        dispatchLocal(event, payload);
+      }
     },
-    onStatus: (st) => emitStatus(st),
+    onStatus: (st) => {
+      emitStatus(st);
+      if (st === 'connected' && !connected) {
+        connected = true;
+        dispatchLocal('connect');
+      }
+    },
   });
   adapter.start();
 
-  return {
+  const shim = {
+    get connected() {
+      return connected;
+    },
     on(event, fn) {
       if (!listeners.has(event)) listeners.set(event, new Set());
       listeners.get(event).add(fn);
+      return shim;
+    },
+    once(event, fn) {
+      const wrap = (arg) => {
+        shim.off(event, wrap);
+        fn(arg);
+      };
+      return shim.on(event, wrap);
     },
     off(event, fn) {
       listeners.get(event)?.delete(fn);
+      return shim;
     },
     emit(event, _data, cb) {
       if (typeof cb === 'function') cb({ ok: true, serverless: true, event });
+      return shim;
+    },
+    connect() {
+      adapter.start();
+      return shim;
+    },
+    disconnect() {
+      connected = false;
+      adapter.close();
+      return shim;
     },
     close() {
+      connected = false;
       adapter.close();
       listeners.clear();
     },
   };
+  return shim;
 }
 
 /** One shared Socket.IO connection per tab (or SSE shim on serverless). */

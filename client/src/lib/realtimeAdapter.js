@@ -66,14 +66,16 @@ export function createSseRealtimeAdapter({
       es = new EventSourceImpl(target);
       es.onopen = () => onStatus?.('connected');
       es.onerror = () => onStatus?.('reconnecting');
-      es.addEventListener('alert:received', (e) => {
-        try {
-          const payload = JSON.parse(e.data);
-          emitOnce(e.lastEventId || payload?.id, 'alert:received', payload);
-        } catch {
-          /* ignore malformed event */
-        }
-      });
+      for (const eventName of ['alert:received', 'alert:superseded', 'broadcast:status']) {
+        es.addEventListener(eventName, (e) => {
+          try {
+            const payload = JSON.parse(e.data);
+            emitOnce(e.lastEventId || payload?.id, eventName, payload);
+          } catch {
+            /* ignore malformed event */
+          }
+        });
+      }
       return;
     }
     pollOnce();

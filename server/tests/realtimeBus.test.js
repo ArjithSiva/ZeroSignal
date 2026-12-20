@@ -53,5 +53,6 @@ describe('Phase 14B: Realtime Bus & SSE/Poll endpoint', () => {
     expect(sseRes.text).toContain('retry: 3000');
     expect(sseRes.text).toContain('event: alert:received');
     expect(sseRes.text).toContain('"id":"msg-2"');
+    expect(sseRes.text).not.toContain('"id":"msg-1"');
   });
 });
