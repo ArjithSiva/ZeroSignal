@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Layers, Route } from 'lucide-react';
-import { VIEWPORT_ONCE } from '../../lib/motion.js';
+import { SPRING_PILL, VIEWPORT_ONCE, useMotionDisabled } from '../../lib/motion.js';
 
 const TIERS = [
   {
@@ -108,6 +108,7 @@ function FailoverChain({ title, nodes, downIds, onToggle, testId }) {
 }
 
 export default function TierAndFailoverSections() {
+  const motionDisabled = useMotionDisabled();
   const [tierId, setTierId] = useState('720p');
   const [aiDown, setAiDown] = useState(() => new Set());
   const [deliveryDown, setDeliveryDown] = useState(() => new Set());
@@ -145,19 +146,28 @@ export default function TierAndFailoverSections() {
 
           <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Select delivery tier">
             {TIERS.map((t) => (
-              <button
+              <motion.button
                 key={t.id}
                 type="button"
                 aria-pressed={tierId === t.id}
+                whileTap={motionDisabled ? undefined : { scale: 0.97 }}
                 onClick={() => setTierId(t.id)}
-                className={`inline-flex min-h-11 items-center rounded-lg border px-3 text-xs font-medium transition-colors ${
+                className={`relative inline-flex min-h-11 items-center rounded-lg border px-3 text-xs font-medium transition-colors ${
                   tierId === t.id
-                    ? 'border-primary bg-primary/15 text-primary'
+                    ? 'border-primary text-primary'
                     : 'border-line text-muted hover:text-ink'
                 }`}
               >
+                {tierId === t.id && !motionDisabled && (
+                  <motion.span
+                    layoutId="hero-tier-pill"
+                    transition={SPRING_PILL}
+                    className="absolute inset-0 -z-10 rounded-lg bg-primary/15"
+                    aria-hidden
+                  />
+                )}
                 {t.label}
-              </button>
+              </motion.button>
             ))}
           </div>
 

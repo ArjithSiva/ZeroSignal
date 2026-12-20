@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, useScroll, useSpring } from 'framer-motion';
 import { ArrowRight, Download, SlidersHorizontal } from 'lucide-react';
 import { DEFAULT_CONFIG, computeBandwidthTier } from '@zerosignal/shared';
 import SignalLadder from '../components/SignalLadder.jsx';
@@ -17,6 +18,7 @@ import {
   ScenariosSection,
 } from '../components/landing/LandingSections.jsx';
 import { homeFor, useAuth } from '../context/AuthContext.jsx';
+import { useMotionDisabled } from '../lib/motion.js';
 import { usePwaInstall } from '../lib/pwa.js';
 
 /** An illustration of the adaptive engine: bandwidth falls, the delivery tier follows, the message never stops. */
@@ -35,11 +37,22 @@ function useSweep() {
 export default function Landing() {
   const { user } = useAuth();
   const { isInstalled, triggerInstall } = usePwaInstall();
+  const motionDisabled = useMotionDisabled();
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 260, damping: 32, restDelta: 0.001 });
   const kbps = useSweep();
   const shown = kbps <= 0 ? 'CACHED' : computeBandwidthTier(kbps, DEFAULT_CONFIG);
 
   return (
     <div className="min-h-dvh overflow-x-clip">
+      {!motionDisabled && (
+        <motion.div
+          aria-hidden
+          data-testid="hero-scroll-progress"
+          className="fixed inset-x-0 top-0 z-50 h-0.5 origin-left bg-primary"
+          style={{ scaleX }}
+        />
+      )}
       <LandingNav />
 
       <main id="main">

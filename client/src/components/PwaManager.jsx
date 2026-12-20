@@ -9,17 +9,8 @@ import {
   subscribeDisplayModeChange,
   usePwaInstall,
 } from '../lib/pwa.js';
+import { useMotionDisabled } from '../lib/motion.js';
 import { tint } from '../lib/theme.js';
-
-function isMotionDisabled() {
-  if (typeof document !== 'undefined' && document.documentElement?.dataset?.survival === 'on') {
-    return true;
-  }
-  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    return true;
-  }
-  return false;
-}
 
 const GUIDE_CONTENT = {
   'ios-safari': {
@@ -129,7 +120,7 @@ export default function PwaManager() {
 
   const guide = GUIDE_CONTENT[platform] ?? GUIDE_CONTENT.desktop;
   const GuideIcon = guide.icon;
-  const reduced = isMotionDisabled();
+  const reduced = useMotionDisabled();
 
   return (
     <>
@@ -196,12 +187,19 @@ export default function PwaManager() {
           >
             <motion.div
               className="glass max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl p-5"
+              drag={reduced ? false : 'y'}
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.45 }}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > 80 || info.velocity.y > 450) closeGuide();
+              }}
               initial={reduced ? false : { y: 28, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={reduced ? undefined : { y: 20, opacity: 0 }}
               transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
               onClick={(e) => e.stopPropagation()}
             >
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong sm:hidden" aria-hidden />
               <div className="flex items-start justify-between gap-2">
                 <h2 id="pwa-install-guide-title" className="flex items-center gap-2 font-display text-lg font-bold text-ink">
                   <GuideIcon size={18} className="shrink-0 text-primary" aria-hidden /> {guide.title}

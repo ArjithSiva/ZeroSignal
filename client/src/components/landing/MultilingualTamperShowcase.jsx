@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CheckCircle2, Globe2, RotateCcw, ShieldAlert, ShieldCheck, Volume2 } from 'lucide-react';
 import { canonicalize, compactSize } from '@zerosignal/shared';
-import { VIEWPORT_ONCE } from '../../lib/motion.js';
+import { SPRING_PILL, VIEWPORT_ONCE, useMotionDisabled } from '../../lib/motion.js';
 import { buildCycloneCompactAlert, createEphemeralSigner } from '../../lib/guestSandbox.js';
 
 const LANG_PREVIEWS = [
@@ -16,8 +16,17 @@ const LANG_PREVIEWS = [
 ];
 
 export default function MultilingualTamperShowcase() {
+  const motionDisabled = useMotionDisabled();
   const [lang, setLang] = useState('en');
   const [ttsStatus, setTtsStatus] = useState('');
+
+  useEffect(() => () => {
+    try {
+      window.speechSynthesis?.cancel?.();
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   const initial = useMemo(() => buildCycloneCompactAlert(1766246400000), []);
   const originalText = initial.payload.h ?? 'Cyclone landfall imminent';
@@ -111,23 +120,37 @@ export default function MultilingualTamperShowcase() {
 
           <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Select alert language">
             {LANG_PREVIEWS.map((item) => (
-              <button
+              <motion.button
                 key={item.code}
                 type="button"
                 aria-pressed={lang === item.code}
+                whileTap={motionDisabled ? undefined : { scale: 0.97 }}
                 onClick={() => {
+                  try {
+                    window.speechSynthesis?.cancel?.();
+                  } catch {
+                    /* ignore */
+                  }
                   setLang(item.code);
                   setTtsStatus('');
                 }}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
+                className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
                   lang === item.code
-                    ? 'border-primary bg-primary/15 text-primary'
+                    ? 'border-primary text-primary'
                     : 'border-line text-muted hover:text-ink'
                 }`}
               >
+                {lang === item.code && !motionDisabled && (
+                  <motion.span
+                    layoutId="hero-lang-pill"
+                    transition={SPRING_PILL}
+                    className="absolute inset-0 -z-10 rounded-lg bg-primary/15"
+                    aria-hidden
+                  />
+                )}
                 <span className="uppercase">{item.code}</span>
                 <span>{item.native}</span>
-              </button>
+              </motion.button>
             ))}
           </div>
 
@@ -177,7 +200,10 @@ export default function MultilingualTamperShowcase() {
             </span>
           </div>
           <p className="mt-1.5 text-sm text-muted">
-            Edit even one character below without re-signing. Verification runs locally ({cryptoMode === 'ed25519' ? 'WebCrypto Ed25519' : 'canonical check'}).
+            Edit even one character below without re-signing.{' '}
+            {cryptoMode === 'ed25519'
+              ? 'Verification runs locally via WebCrypto Ed25519.'
+              : 'Preview fallback — WebCrypto Ed25519 unavailable in this environment.'}
           </p>
 
           <label className="mt-4 flex flex-col gap-1.5 text-xs font-medium text-muted">
