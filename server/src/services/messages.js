@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import { LANGUAGE_CODES, SCENARIOS } from '@zerosignal/shared';
 import { Broadcast, EmergencyMessage } from '../models/index.js';
 import { notFound, badRequest } from '../utils/errors.js';
+import { publishRealtimeEvent } from './realtimeBus.js';
 
 export const EXPIRY_MIN = { CRITICAL: 360, HIGH: 720, NORMAL: 1440, LOW: 2880 };
 
@@ -151,7 +152,9 @@ export async function createEmergencyMessage({ input, user, ai, signer, realtime
   });
   if (supersedes.length) await EmergencyMessage.updateMany({ _id: { $in: supersedes } }, { $set: { supersededBy: _id } });
 
-  const dispatch = await realtime.dispatchMessage(toWire(doc, supersedes));
+  const wire = toWire(doc, supersedes);
+  const dispatch = await realtime.dispatchMessage(wire);
+  await publishRealtimeEvent('alert:received', wire).catch(() => {});
   return { message: doc.toObject({ flattenMaps: true }), dispatch, translationStatus: status, supersedes };
 }
 

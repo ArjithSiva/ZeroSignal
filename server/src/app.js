@@ -23,6 +23,7 @@ import { createRedisCache } from './services/cache/redis.js';
 import { createBhashiniClient } from './services/bhashini.js';
 import { createCloudinaryService } from './services/media/cloudinary.js';
 import { purgeExpiredCloudinaryMedia } from './services/media/cleanup.js';
+import { getDefaultRealtimeBus, readRealtimeEventsSince } from './services/realtimeBus.js';
 
 /**
  * Express app factory. Dependencies are injected so tests can run the real middleware stack
@@ -117,6 +118,37 @@ export function createApp({
   };
   app.get('/api/cron/cleanup-media', cronCleanupHandler);
   app.post('/api/cron/cleanup-media', cronCleanupHandler);
+
+  // Serverless-safe realtime catch-up & bounded SSE stream (Upstash Redis or memory fallback).
+  const realtimeBus = getDefaultRealtimeBus(config.redis);
+  app.get('/api/realtime/events', async (req, res) => {
+    const since = String(req.get('last-event-id') || req.query.since || '').trim();
+    const isPoll = req.query.mode === 'poll' || req.get('accept') === 'application/json';
+    const { events, nextCursor } = await readRealtimeEventsSince(since, 50, realtimeBus);
+
+    if (isPoll) {
+      return res.set('Cache-Control', 'no-store').json({ events, nextCursor });
+    }
+
+    res.set({
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    res.flushHeaders?.();
+    res.write('retry: 3000\n\n');
+    for (const ev of events) {
+      res.write(`id: ${ev.id}\nevent: ${ev.event}\ndata: ${JSON.stringify(ev.payload)}\n\n`);
+    }
+
+    const holdMs = Math.max(10, Math.min(8000, Number.parseInt(String(req.query.holdMs ?? '5000'), 10) || 5000));
+    const timer = setTimeout(() => {
+      if (!res.writableEnded) res.end();
+    }, holdMs);
+    req.on('close', () => clearTimeout(timer));
+    return undefined;
+  });
 
   app.use(notFoundHandler);
   app.use(errorHandler);
