@@ -3,13 +3,14 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { AnimatePresence, motion } from 'framer-motion';
 import { Accessibility, BarChart3, Download, Keyboard, LayoutDashboard, LogOut, Menu, PlayCircle, Settings, Shield, Smartphone, X } from 'lucide-react';
 import { SPRING_PILL, pageVariants } from '../lib/motion.js';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/authContextValue.js';
 import { setPref, usePrefs } from '../lib/prefs.js';
 import { usePwaInstall } from '../lib/pwa.js';
 import { closeSocket, socketEvents } from '../lib/socket.js';
 import { tint } from '../lib/theme.js';
 import ThemeToggle from './ThemeToggle.jsx';
-import CommandPalette, { demoAction } from './CommandPalette.jsx';
+import CommandPalette from './CommandPalette.jsx';
+import { demoAction } from '../lib/demoAction.js';
 import ShortcutsModal from './ShortcutsModal.jsx';
 import JudgeHUD from './JudgeHUD.jsx';
 import Logo from './Logo.jsx';

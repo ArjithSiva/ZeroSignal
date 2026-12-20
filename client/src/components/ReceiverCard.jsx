@@ -2,7 +2,7 @@ import { Brain, SlidersHorizontal } from 'lucide-react';
 import { LANGUAGES } from '@zerosignal/shared';
 import { MODE_LABEL, TIER_META, scoreColor } from '../lib/ui.js';
 import { Pill, SimBadge } from './Badges.jsx';
-import { formatKbps } from './SignalLadder.jsx';
+import { formatKbps } from '../lib/formatKbps.js';
 import { tint } from '../lib/theme.js';
 
 const PRESETS = ['EXCELLENT', 'MODERATE', 'POOR', 'CRITICAL', 'OFFLINE'];

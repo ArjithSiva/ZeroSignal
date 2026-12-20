@@ -1,7 +1,7 @@
 import { ArrowDownRight, ArrowUpRight, Brain, Gauge, Zap } from 'lucide-react';
 import { TIER_META, MODE_LABEL } from '../lib/ui.js';
 import { Pill } from './Badges.jsx';
-import { formatKbps } from './SignalLadder.jsx';
+import { formatKbps } from '../lib/formatKbps.js';
 
 /** "Why did it switch?" — the engine's own explanation plus the factors behind it (spec §8.12). */
 export default function DecisionPanel({ receiver, events = [], metrics }) {

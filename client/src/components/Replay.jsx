@@ -4,7 +4,7 @@ import { Pause, Play, Rewind } from 'lucide-react';
 import { stateAt, timelineBounds } from '../lib/replay.js';
 import { CATEGORY_LABEL, TIER_META, clock } from '../lib/ui.js';
 import { Empty, Pill, PriorityBadge } from './Badges.jsx';
-import { formatKbps } from './SignalLadder.jsx';
+import { formatKbps } from '../lib/formatKbps.js';
 
 const SPEEDS = [1, 10, 30, 60];
 

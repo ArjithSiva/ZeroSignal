@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/authContextValue.js';
 import { api } from '../lib/api.js';
 import { MODES, getTheme, setThemeMode, useTheme } from '../lib/theme.js';
 

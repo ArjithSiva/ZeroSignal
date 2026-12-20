@@ -1,7 +1,7 @@
 import { Activity, Flame, Radio, WifiOff } from 'lucide-react';
 import { PRESET_NAMES, SCENARIOS, SCENARIO_IDS, metricsFromSlider } from '@zerosignal/shared';
 import { SimBadge } from './Badges.jsx';
-import { formatKbps } from './SignalLadder.jsx';
+import { formatKbps } from '../lib/formatKbps.js';
 
 const btn = 'rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 disabled:opacity-40';
 

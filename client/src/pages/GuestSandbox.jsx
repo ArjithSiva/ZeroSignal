@@ -17,13 +17,14 @@ import {
 } from 'lucide-react';
 import { DEFAULT_CONFIG, TIER_BYTES_PER_SEC, computeInstantTier, formatBandwidth } from '@zerosignal/shared';
 import Logo from '../components/Logo.jsx';
-import NetworkControls, { buildMetrics } from '../components/NetworkControls.jsx';
+import NetworkControls from '../components/NetworkControls.jsx';
+import { buildMetrics } from '../lib/networkPresets.js';
 import QualityPlayer from '../components/QualityPlayer.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import SignalLadder from '../components/SignalLadder.jsx';
 import { TIER_META, scoreColor } from '../lib/ui.js';
 import { tint } from '../lib/theme.js';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/authContextValue.js';
 import {
   SANDBOX_PRESETS,
   SANDBOX_STEPS,

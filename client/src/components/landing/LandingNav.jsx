@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Download, Menu, X } from 'lucide-react';
 import Logo from '../Logo.jsx';
 import ThemeToggle from '../ThemeToggle.jsx';
-import { homeFor, useAuth } from '../../context/AuthContext.jsx';
+import { homeFor, useAuth } from '../../context/authContextValue.js';
 import { usePwaInstall } from '../../lib/pwa.js';
 
 const LINKS = [

@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { pwaInstallStore } from '../src/lib/pwa.js';
 
-vi.mock('../src/context/AuthContext.jsx', () => ({
+vi.mock('../src/context/authContextValue.js', () => ({
   useAuth: () => ({
     user: { id: 'u1', name: 'Test Receiver', role: 'receiver' },
     logout: vi.fn(),

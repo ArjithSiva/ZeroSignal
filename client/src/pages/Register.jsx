@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { LANGUAGES, LANGUAGE_CODES } from '@zerosignal/shared';
 import AuthShell, { Field, FormError, PasswordField, inputCls, primaryBtn } from '../components/AuthShell.jsx';
 import Select from '../components/Select.jsx';
-import { homeFor, useAuth } from '../context/AuthContext.jsx';
+import { homeFor, useAuth } from '../context/authContextValue.js';
 import { errorMessage } from '../lib/api.js';
 
 export default function Register() {

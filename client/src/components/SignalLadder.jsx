@@ -1,5 +1,6 @@
 import { TIERS } from '@zerosignal/shared';
 import { TIER_META } from '../lib/ui.js';
+import { formatKbps } from '../lib/formatKbps.js';
 import { tint } from '../lib/theme.js';
 
 /**
@@ -37,5 +38,3 @@ export default function SignalLadder({ tier, bandwidthKbps, compact = false }) {
     </ol>
   );
 }
-
-export const formatKbps = (k) => (k >= 1000 ? `${(k / 1000).toFixed(k >= 10000 ? 0 : 1)} Mbps` : `${Math.round(k)} Kbps`);

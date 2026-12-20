@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import AccountSettings from '../components/AccountSettings.jsx';
 import OfflineReadinessCard from '../components/OfflineReadinessCard.jsx';
 import { Card, Pill } from '../components/Badges.jsx';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/authContextValue.js';
 import { api, errorMessage } from '../lib/api.js';
 import { getPublicKey } from '../lib/alertCache.js';
 import { alertTone, hasVoice, speak, speechSupported, unlockAudio } from '../lib/audio.js';

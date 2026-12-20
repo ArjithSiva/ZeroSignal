@@ -3,7 +3,7 @@ import { KeyRound, Loader2, LogOut, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card } from './Badges.jsx';
 import { Field, FormError, PasswordField, inputCls, primaryBtn } from './AuthShell.jsx';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/authContextValue.js';
 import { api, errorMessage } from '../lib/api.js';
 
 function ChangePassword() {

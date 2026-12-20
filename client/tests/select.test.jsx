@@ -4,7 +4,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG, computeInstantTier, signalHealthScore } from '@zerosignal/shared';
 import Select from '../src/components/Select.jsx';
-import { NETWORK_PRESETS, buildMetrics, kbpsToPos, posToKbps } from '../src/components/NetworkControls.jsx';
+import { NETWORK_PRESETS, buildMetrics, kbpsToPos, posToKbps } from '../src/lib/networkPresets.js';
 
 const LANG_OPTIONS = [
   { value: 'en', label: 'English (English)' },

@@ -8,7 +8,7 @@ import { MODE_LABEL, TIER_META } from '../lib/ui.js';
 import { Pill, SimBadge } from './Badges.jsx';
 import QualityPlayer from './QualityPlayer.jsx';
 import ReceiverPanel from './ReceiverPanel.jsx';
-import { formatKbps } from './SignalLadder.jsx';
+import { formatKbps } from '../lib/formatKbps.js';
 import { tint } from '../lib/theme.js';
 
 /** One of the four simulated demo receivers, on its own socket. */

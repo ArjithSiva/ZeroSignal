@@ -1,4 +1,4 @@
-import { formatKbps } from './SignalLadder.jsx';
+import { formatKbps } from '../lib/formatKbps.js';
 
 const TILES = [
   ['Bandwidth', (m) => formatKbps(m.bandwidthKbps)],

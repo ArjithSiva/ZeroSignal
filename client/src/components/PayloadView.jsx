@@ -1,6 +1,6 @@
 import { COMPACT_MAX_BYTES, byteLength, canonicalize, dataSaved } from '@zerosignal/shared';
 import { alertText } from '../lib/receiverClient.js';
-import { formatKbps } from './SignalLadder.jsx';
+import { formatKbps } from '../lib/formatKbps.js';
 import { Empty, SimBadge } from './Badges.jsx';
 
 const kb = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : b >= 1024 ? `${(b / 1024).toFixed(1)} KB` : `${b} B`);

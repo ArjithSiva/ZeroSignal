@@ -20,7 +20,7 @@ async function runChecks() {
   results.push({ id: 'crypto', label: 'WebCrypto verification', ok: cryptoOk, detail: cryptoOk ? 'Hardware/browser crypto ready' : 'Missing WebCrypto API' });
 
   // 4. Cached public key
-  let keyOk = false;
+  let keyOk;
   try {
     const pk = await getPublicKey();
     keyOk = Boolean(pk);

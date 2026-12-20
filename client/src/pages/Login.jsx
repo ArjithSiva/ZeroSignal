@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import AuthShell, { Field, FormError, PasswordField, inputCls, primaryBtn } from '../components/AuthShell.jsx';
-import { homeFor, useAuth } from '../context/AuthContext.jsx';
+import { homeFor, useAuth } from '../context/authContextValue.js';
 import { errorCode, errorMessage, wakeServer } from '../lib/api.js';
 
 /** Quiet, accurate server status. Free hosts sleep; this only speaks up when something is actually wrong or slow. */

@@ -7,7 +7,7 @@ import { Card, Empty, Pill, Spinner } from '../components/Badges.jsx';
 import ReceiverPanel from '../components/ReceiverPanel.jsx';
 import ResilienceBar from '../components/ResilienceBar.jsx';
 import Select from '../components/Select.jsx';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/authContextValue.js';
 import { useReceiver } from '../hooks/useReceiver.js';
 import { api, errorMessage } from '../lib/api.js';
 import { unlockAudio, playAlertTts } from '../lib/audio.js';
@@ -17,7 +17,7 @@ import { setPref, usePrefs } from '../lib/prefs.js';
 import { clock } from '../lib/ui.js';
 
 /** Demo cities. Choosing one gives the receiver a location so zone-targeted alerts can include or skip it. */
-export const LOCATIONS = {
+const LOCATIONS = {
   none: ['Not shared', null],
   chennai: ['Chennai', { lat: 13.0827, lng: 80.2707 }],
   madurai: ['Madurai', { lat: 9.9252, lng: 78.1198 }],

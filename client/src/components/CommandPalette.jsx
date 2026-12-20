@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Command } from 'lucide-react';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth } from '../context/authContextValue.js';
 import { setPref, usePrefs } from '../lib/prefs.js';
 import { setThemeMode } from '../lib/theme.js';
-
-export const demoAction = (type) => window.dispatchEvent(new CustomEvent('zs:demo', { detail: type }));
+import { demoAction } from '../lib/demoAction.js';
 
 /** Ctrl/Cmd+K: jump anywhere or run a demo action without touching the mouse. */
 export default function CommandPalette({ open, onClose }) {

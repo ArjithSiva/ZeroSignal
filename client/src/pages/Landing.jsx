@@ -17,7 +17,7 @@ import {
   LandingFooter,
   ScenariosSection,
 } from '../components/landing/LandingSections.jsx';
-import { homeFor, useAuth } from '../context/AuthContext.jsx';
+import { homeFor, useAuth } from '../context/authContextValue.js';
 import { useMotionDisabled } from '../lib/motion.js';
 import { usePwaInstall } from '../lib/pwa.js';
 

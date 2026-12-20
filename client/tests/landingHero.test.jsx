@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 
-vi.mock('../src/context/AuthContext.jsx', () => ({
+vi.mock('../src/context/authContextValue.js', () => ({
   useAuth: () => ({ user: null, logout: vi.fn() }),
   homeFor: () => '/receiver',
 }));

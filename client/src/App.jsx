@@ -5,7 +5,7 @@ import Layout from './components/Layout.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import PageSkeleton from './components/PageSkeleton.jsx';
 import { pageVariants } from './lib/motion.js';
-import { homeFor, useAuth } from './context/AuthContext.jsx';
+import { homeFor, useAuth } from './context/authContextValue.js';
 import Landing from './pages/Landing.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';

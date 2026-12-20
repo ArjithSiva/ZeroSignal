@@ -1,9 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AuthContext } from './authContextValue.js';
 import { api, authEvents, errorMessage, refreshSession, tokenStore, wakeServer } from '../lib/api.js';
 import { closeSocket } from '../lib/socket.js';
 import { purgeRuntimeCaches } from '../lib/pwa.js';
 
-const AuthContext = createContext(null);
 
 /** @typedef {{ id: string, name: string, email: string, role: 'admin'|'broadcaster'|'receiver', preferredLanguage: string, theme: string|null, twoFactorEnabled: boolean, twoFactorAvailable: boolean }} User */
 
@@ -112,11 +112,3 @@ export function AuthProvider({ children }) {
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-
-export const useAuth = () => {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
-  return ctx;
-};
-
-export const homeFor = (role) => (role === 'receiver' ? '/receiver' : role === 'admin' ? '/admin' : '/dashboard');

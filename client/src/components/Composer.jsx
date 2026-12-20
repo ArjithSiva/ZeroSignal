@@ -162,7 +162,7 @@ export default function Composer({ broadcast, disabled }) {
     setForm({ priority: 'NORMAL', category: 'OTHER', summary: '', recommendedAction: '' });
   };
 
-  const usePreset = (p) => {
+  const applyPreset = (p) => {
     const en = p.i18n.en;
     setRaw(p.raw);
     setPresetKey(p.key);
@@ -227,7 +227,7 @@ export default function Composer({ broadcast, disabled }) {
         <p className="mb-1.5 text-xs text-muted">Scenario presets (pre-authored, with reviewed translations)</p>
         <div className="flex flex-wrap gap-1.5">
           {presets.map((p) => (
-            <button key={p.key} type="button" disabled={disabled} onClick={() => usePreset(p)} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:border-primary hover:text-primary disabled:opacity-40" title={SCENARIOS[p.scenarioId].title}>
+            <button key={p.key} type="button" disabled={disabled} onClick={() => applyPreset(p)} className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:border-primary hover:text-primary disabled:opacity-40" title={SCENARIOS[p.scenarioId].title}>
               <Wand2 size={12} aria-hidden /> {p.key.replace(/-/g, ' ')}
             </button>
           ))}

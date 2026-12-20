@@ -16,9 +16,9 @@ export default function ActivityLog({ events, acks, relays, receivers }) {
   return (
     <ol className="flex flex-col gap-2 text-sm">
       {rows.map((row, i) => {
-        let Icon = ShieldCheck;
-        let text = '';
-        let tone = 'text-muted';
+        let Icon;
+        let text;
+        let tone;
         let sim = false;
         if (row.kind === 'quality') {
           const { e } = row;
