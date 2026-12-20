@@ -82,14 +82,13 @@ export function getServerlessApp({ env = process.env } = {}) {
 
   const app = express();
   app.set('trust proxy', 1);
-  // Ensure DB is connected BEFORE any createApp() route runs (skip lightweight health probes).
-  app.use('/api', async (req, _res, next) => {
-    if (req.path === '/health') return next();
+  // Ensure DB is connected BEFORE any createApp() route runs (including /api/health).
+  app.use('/api', async (_req, _res, next) => {
     if (!config.mongoUriConfigured) return next();
     try {
       await connectMongoCached({ uri: config.mongoUri, dbName: config.mongoDbName });
-    } catch {
-      /* routes handle disconnected DB cleanly */
+    } catch (err) {
+      console.error('[serverless] MongoDB connection failed:', err?.message || err);
     }
     return next();
   });
