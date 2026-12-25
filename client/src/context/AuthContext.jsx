@@ -20,8 +20,9 @@ const writeProfile = (u) => {
 };
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(tokenStore.hasHint());
+  const offlineProfile = tokenStore.hasHint() && typeof navigator !== 'undefined' && !navigator.onLine ? readProfile() : null;
+  const [user, setUser] = useState(offlineProfile);
+  const [loading, setLoading] = useState(tokenStore.hasHint() && !offlineProfile);
   const timer = useRef(null);
 
   const clearLocal = useCallback(() => {
@@ -74,10 +75,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!tokenStore.hasHint()) return undefined;
     let alive = true;
-    const cached = readProfile();
-    if (!navigator.onLine && cached) {
-      setUser(cached);
-      setLoading(false);
+    if (!navigator.onLine && readProfile()) {
       const back = () => refreshSession().then((d) => alive && accept(d)).catch(() => {});
       window.addEventListener('online', back, { once: true });
       return () => {

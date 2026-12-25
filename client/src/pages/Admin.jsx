@@ -243,7 +243,9 @@ function Models() {
     setError('');
     api.get('/admin/models').then((r) => setData(r.data)).catch(() => setError('Could not load models.'));
   };
-  useEffect(load, []);
+  useEffect(() => {
+    api.get('/admin/models').then((r) => setData(r.data)).catch(() => setError('Could not load models.'));
+  }, []);
   return (
     <div className="space-y-3 text-sm">
       {error && <p className="text-critical">{error}</p>}
