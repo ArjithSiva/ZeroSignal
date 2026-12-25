@@ -9,6 +9,16 @@ import { purgeRuntimeCaches } from '../lib/pwa.js';
 
 const REFRESH_EARLY_MS = 60_000;
 
+// Basic profile (no email or token) so the app can still open offline.
+const PROFILE = 'zerosignal.profile';
+const readProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE)); } catch { return null; } };
+const writeProfile = (u) => {
+  try {
+    if (u) localStorage.setItem(PROFILE, JSON.stringify({ id: u.id, name: u.name, role: u.role, preferredLanguage: u.preferredLanguage }));
+    else localStorage.removeItem(PROFILE);
+  } catch { /* storage blocked */ }
+};
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(tokenStore.hasHint());
@@ -17,6 +27,7 @@ export function AuthProvider({ children }) {
   const clearLocal = useCallback(() => {
     clearTimeout(timer.current);
     tokenStore.clear();
+    writeProfile(null);
     closeSocket();
     purgeRuntimeCaches();
     setUser(null);
@@ -51,6 +62,7 @@ export function AuthProvider({ children }) {
       }
       prevUserId.current = u?.id ?? null;
       tokenStore.set(token, expiresAt);
+      writeProfile(u);
       setUser(u);
       schedule();
       return u;
@@ -62,13 +74,27 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!tokenStore.hasHint()) return undefined;
     let alive = true;
+    const cached = readProfile();
+    if (!navigator.onLine && cached) {
+      setUser(cached);
+      setLoading(false);
+      const back = () => refreshSession().then((d) => alive && accept(d)).catch(() => {});
+      window.addEventListener('online', back, { once: true });
+      return () => {
+        alive = false;
+        window.removeEventListener('online', back);
+      };
+    }
     (async () => {
       try {
         await wakeServer({ maxMs: 90_000 }); // a sleeping free-tier host takes a while; do not mistake that for "signed out"
         const data = await refreshSession();
         if (alive) accept(data);
       } catch (e) {
-        if (e.response?.status === 401) tokenStore.clear();
+        if (e.response?.status === 401) {
+          tokenStore.clear();
+          writeProfile(null);
+        }
       } finally {
         if (alive) setLoading(false);
       }

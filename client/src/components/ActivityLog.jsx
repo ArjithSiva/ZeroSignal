@@ -7,7 +7,7 @@ export default function ActivityLog({ events, acks, relays, receivers }) {
   const nameOf = (id) => receivers[id]?.name?.split('—')[0].trim() ?? id;
   const rows = [
     ...events.map((e) => ({ at: e.at, kind: 'quality', e })),
-    ...acks.map((a) => ({ at: a.at, kind: 'ack', a })),
+    ...acks.filter((a) => a.status !== 'RECEIVED').map((a) => ({ at: a.at, kind: 'ack', a })),
     ...relays.map((r) => ({ at: r.at, kind: r.kind === 'SMS' ? 'sms' : 'mesh', r })),
   ]
     .sort((x, y) => y.at - x.at)

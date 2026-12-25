@@ -31,7 +31,16 @@
     <title>ZeroSignal — adaptive emergency broadcasting</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="splash" role="status" aria-label="Loading ZeroSignal"><i></i><i></i><i></i></div></div>
+    <style>
+      #splash { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center; gap: 10px; padding-bottom: 50vh; background: #070b14; }
+      html[data-theme="light"] #splash { background: #f3f6fb; }
+      #splash i { width: 14px; border-radius: 7px; background: #22d3ee; transform-origin: bottom; animation: bar 1s ease-in-out infinite; }
+      #splash i:nth-child(1) { height: 24px; }
+      #splash i:nth-child(2) { height: 40px; animation-delay: .15s; }
+      #splash i:nth-child(3) { height: 56px; animation-delay: .3s; }
+      @keyframes bar { 0%, 100% { transform: scaleY(.35); opacity: .35; } 50% { transform: scaleY(1); opacity: 1; } }
+    </style>
     <noscript>ZeroSignal needs JavaScript. When networks fail, information shouldn't — but this page can't run without it.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>

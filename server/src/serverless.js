@@ -44,6 +44,9 @@ function createServerlessRealtimeNoop() {
     getReceivers() {
       return [];
     },
+    stats() {
+      return { sockets: 0, connectedReceivers: 0, pendingDeliveries: 0, transport: 'sse' };
+    },
   };
 }
 
@@ -69,7 +72,7 @@ export function getServerlessApp({ env = process.env } = {}) {
   });
 
   const mediaConfig = isHlsDisabledOnServerless(env)
-    ? { ...config, media: { ...config.media, hls: { ...(config.media?.hls ?? {}), enabled: false, baseUrl: '' } } }
+    ? { ...config, media: { ...config.media, providers: (config.media?.providers ?? []).filter((p) => p !== 'hls'), hls: { ...(config.media?.hls ?? {}), enabled: false, baseUrl: '' } } }
     : config;
   const media = createMediaService({ config: mediaConfig });
   const cloudinary = createCloudinaryService(config.cloudinary);

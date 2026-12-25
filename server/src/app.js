@@ -7,6 +7,8 @@ import { config as defaultConfig } from './config/env.js';
 import { createLimiters } from './middleware/rateLimit.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
 import { mongoSanitize } from './utils/sanitize.js';
+import { officialNews } from './services/news.js';
+import { presenceRoutes } from './routes/presence.js';
 import { mediaRoutes, hlsStaticRoute } from './routes/media.js';
 import { createMediaService } from './services/media/index.js';
 import { adminRoutes } from './routes/admin.js';
@@ -86,6 +88,15 @@ export function createApp({
   });
 
   const analysisCache = createAnalysisCache();
+  app.use('/api/realtime', (req, res, next) => (req.path === '/events' ? next() : presenceRoutes()(req, res, next)));
+  app.get('/api/news', async (_req, res) => {
+    try {
+      const news = await officialNews();
+      res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600').json(news);
+    } catch {
+      res.status(502).json({ error: { code: 'NEWS_UNAVAILABLE', message: 'Official feed is unavailable' } });
+    }
+  });
   app.use('/api/auth', authRoutes({ config, limiters, accounts }));
   app.use('/api/broadcasts', broadcastRoutes({ realtime, media, audit: (t, req, x) => app.locals.audit(t, req, x) }));
   app.use('/api/media', mediaRoutes({ media, audit: (type, req, extra) => app.locals.audit(type, req, extra) }));

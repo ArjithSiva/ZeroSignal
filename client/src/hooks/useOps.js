@@ -9,7 +9,7 @@ function reducer(s, a) {
     case 'reset':
       return { ...initial, status: 'connecting' };
     case 'joined':
-      return { ...s, status: 'live', error: null, receivers: Object.fromEntries(a.receivers.map((r) => [r.id, r])) };
+      return { ...s, status: 'live', error: null, receivers: Object.fromEntries((a.receivers ?? []).map((r) => [r.id, r])), acks: a.acks ?? s.acks, deliveries: a.deliveries ?? s.deliveries, messages: a.messages ? Object.fromEntries(a.messages.map((m) => [m.id, m])) : s.messages };
     case 'error':
       return { ...s, status: 'error', error: a.error };
     case 'offline':
@@ -54,7 +54,7 @@ export function useOps(broadcastId) {
 
     const join = () =>
       emitAck(socket, 'ops:join', { broadcastId })
-        .then((res) => dispatch({ type: 'joined', receivers: res.receivers }))
+        .then((res) => dispatch({ type: 'joined', receivers: res.receivers, acks: res.acks, deliveries: res.deliveries, messages: res.messages }))
         .catch((e) => dispatch({ type: 'error', error: e.message }));
 
     const h = {
@@ -74,7 +74,9 @@ export function useOps(broadcastId) {
     };
     Object.entries(h).forEach(([e, fn]) => socket.on(e, fn));
     if (socket.connected) join();
+    const refresh = socket.serverless ? setInterval(join, 8000) : null; // no server push for these on Vercel
     return () => {
+      clearInterval(refresh);
       Object.entries(h).forEach(([e, fn]) => socket.off(e, fn));
       socket.emit('ops:leave', { broadcastId });
     };

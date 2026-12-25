@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client';
-import { SOCKET_URL, refreshSession, tokenStore } from './api.js';
+import { SOCKET_URL, api, refreshSession, tokenStore } from './api.js';
+import { createReceiverSim } from './serverlessSim.js';
 import { createSseRealtimeAdapter, shouldUseSseTransport } from './realtimeAdapter.js';
 
 let socket = null;
@@ -52,22 +53,30 @@ function heal(s) {
 export function createSseSocketShim(adapterOpts = {}) {
   const listeners = new Map();
   let connected = false;
+  const anyFns = new Set();
   const dispatchLocal = (event, payload) => {
+    for (const fn of anyFns) fn(event, payload);
     const fns = listeners.get(event);
     if (!fns) return;
     for (const fn of [...fns]) fn(payload);
   };
+  let lost = null; // the stream closes every few seconds by design
+  let sim = null;
   const adapter = createSseRealtimeAdapter({
     ...adapterOpts,
     onEvent: (event, payload) => {
       if (event === 'alert:received') {
-        dispatchLocal(event, payload?.alert ? payload : { alert: payload });
+        const wrapped = payload?.alert ? payload : { alert: payload };
+        if (sim) sim.deliver(wrapped);
+        else dispatchLocal(event, wrapped);
       } else {
         dispatchLocal(event, payload);
       }
     },
     onStatus: (st) => {
-      emitStatus(st);
+      clearTimeout(lost);
+      if (st === 'reconnecting') lost = setTimeout(() => emitStatus(st), 12_000);
+      else emitStatus(st);
       if (st === 'connected' && !connected) {
         connected = true;
         dispatchLocal('connect');
@@ -76,7 +85,26 @@ export function createSseSocketShim(adapterOpts = {}) {
   });
   adapter.start();
 
+  // Alerts sent before this receiver subscribed.
+  const replay = async (broadcastId) => {
+    try {
+      const res = await fetch('/api/realtime/events?mode=poll');
+      const { events = [] } = await res.json();
+      for (const ev of events) {
+        if (ev.event === 'alert:received' && ev.payload?.alert?.broadcastId === broadcastId) sim?.deliver(ev.payload);
+      }
+    } catch {
+      /* the live stream still delivers new alerts */
+    }
+  };
+
+  let me = null; // the receiver this page joined as
+  let beat = null;
+  const stopBeat = () => clearInterval(beat);
+  const done = (promise, cb) => promise.then((res) => cb?.({ ok: true, ...res })).catch(() => cb?.({ ok: false, error: { message: 'Server did not accept it' } }));
+
   const shim = {
+    serverless: true,
     get connected() {
       return connected;
     },
@@ -96,8 +124,50 @@ export function createSseSocketShim(adapterOpts = {}) {
       listeners.get(event)?.delete(fn);
       return shim;
     },
-    emit(event, _data, cb) {
-      if (typeof cb === 'function') cb({ ok: true, serverless: true, event });
+    onAny(fn) {
+      anyFns.add(fn);
+      return shim;
+    },
+    offAny(fn) {
+      anyFns.delete(fn);
+      return shim;
+    },
+    emit(event, data, cb) {
+      if (event === 'receiver:leave') stopBeat();
+      const fail = (message) => cb?.({ ok: false, error: { message } });
+      if (event === 'receiver:join') {
+        const { broadcastId, receiverId, name, language, location } = data;
+        me = { broadcastId, receiverId, name, language, location };
+        sim = createReceiverSim(me, dispatchLocal);
+        const ping = () =>
+          api
+            .post('/realtime/presence', { ...me, state: sim.state() })
+            .then((res) => res.data.command && dispatchLocal('network:control', { command: res.data.command }))
+            .catch(() => {});
+        stopBeat();
+        ping();
+        beat = setInterval(ping, 5000);
+        api
+          .get(`/broadcasts/${data.broadcastId}`)
+          .then((res) => {
+            cb?.({ ok: true, broadcast: res.data.broadcast, receiver: null, serverTime: Date.now() });
+            return replay(data.broadcastId);
+          })
+          .catch(() => fail('Could not join this broadcast'));
+      } else if (event === 'network:update' && sim) {
+        const d = sim.update(data);
+        cb?.({ ok: true, tier: d.tier, mode: d.mode, changed: d.changed });
+      } else if (event === 'network:control') {
+        done(api.post('/realtime/control', data).then(() => ({})), cb);
+      } else if (event === 'ops:join') {
+        done(api.get(`/realtime/ops/${data.broadcastId}`).then((r) => r.data), cb);
+      } else if ((event === 'alert:ack' || event === 'alert:response') && me) {
+        done(api.post('/realtime/ack', { broadcastId: me.broadcastId, receiverId: me.receiverId, messageId: data.messageId, status: data.status ?? 'RECEIVED', ...(data.location ? { location: data.location } : {}) }).then(() => ({})), cb);
+      } else if (event === 'receiver:leave' || event === 'ops:leave') {
+        cb?.({ ok: true });
+      } else {
+        fail('Not available on this deployment yet');
+      }
       return shim;
     },
     connect() {
@@ -110,6 +180,7 @@ export function createSseSocketShim(adapterOpts = {}) {
       return shim;
     },
     close() {
+      stopBeat();
       connected = false;
       adapter.close();
       listeners.clear();

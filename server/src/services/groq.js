@@ -41,7 +41,8 @@ export function createGroqClient(cfg, fetchImpl = globalThis.fetch) {
           model: cfg.model,
           messages,
           temperature: 0.1,
-          max_tokens: 1200,
+          max_tokens: 2048, // reasoning models spend part of this before answering
+          ...(cfg.model.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}),
           response_format: { type: 'json_object' },
         }),
         signal: controller.signal,

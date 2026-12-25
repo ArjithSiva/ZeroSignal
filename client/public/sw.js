@@ -1,4 +1,4 @@
-/* ZeroSignal service worker (v3).
+/* ZeroSignal service worker (v4).
  * - Prompt-based updates: does NOT call skipWaiting() automatically; waits for { type: 'SKIP_WAITING' }.
  * - App shell: cache-first for static assets, network-first for navigations (offline falls back to cached shell).
  * - Public key: stale-while-revalidate in a separate runtime cache, so signature checks work offline.
@@ -7,7 +7,7 @@
  * - Logout safety: { type: 'PURGE_RUNTIME' } deletes runtime + media caches without breaking the offline shell.
  * - Every other /api and /socket.io request is NEVER cached.
  */
-const SHELL_CACHE = 'zerosignal-shell-v3';
+const SHELL_CACHE = 'zerosignal-shell-v4';
 const RUNTIME_CACHE = 'zerosignal-runtime-v3';
 const MEDIA_CACHE = 'zerosignal-media-v3';
 const MEDIA_LRU_MAX = 20;
@@ -71,6 +71,11 @@ self.addEventListener('message', (e) => {
     );
     return;
   }
+  if (type === 'CACHE_ASSETS') {
+    const urls = (e.data.urls ?? []).filter((u) => u.startsWith(`${self.location.origin}/assets/`));
+    e.waitUntil(caches.open(SHELL_CACHE).then((c) => Promise.all(urls.map((u) => c.match(u).then((hit) => hit ?? c.add(u).catch(() => {}))))));
+    return;
+  }
   if (type === 'PRIME') {
     const apiBase = e.data.apiUrl ?? '';
     e.waitUntil(
@@ -128,7 +133,10 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((r) => {
-          if (r.status === 200) caches.open(SHELL_CACHE).then((c) => c.put('/index.html', r.clone()));
+          if (r.status === 200) {
+            const copy = r.clone(); // clone now, before the page reads the body
+            caches.open(SHELL_CACHE).then((c) => c.put('/index.html', copy));
+          }
           return r;
         })
         .catch(() => caches.match('/index.html')),
@@ -141,7 +149,10 @@ self.addEventListener('fetch', (e) => {
       (hit) =>
         hit ??
         fetch(req).then((r) => {
-          if (r.status === 200) caches.open(SHELL_CACHE).then((c) => c.put(req, r.clone()));
+          if (r.status === 200) {
+            const copy = r.clone();
+            caches.open(SHELL_CACHE).then((c) => c.put(req, copy));
+          }
           return r;
         }),
     ),

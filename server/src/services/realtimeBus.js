@@ -78,7 +78,8 @@ export function createRealtimeBus({
       }
     }
 
-    let startIdx = 0;
+    // No cursor (new listener): send the newest events, not the oldest.
+    let startIdx = since ? 0 : Math.max(0, all.length - limit);
     if (since) {
       const idx = all.findIndex((e) => e.id === since);
       if (idx >= 0) startIdx = idx + 1;

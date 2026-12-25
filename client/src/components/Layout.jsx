@@ -1,7 +1,10 @@
+import { RotateCw } from 'lucide-react';
+import { themedReload } from '../lib/appShell.js';
+import { shouldUseSseTransport } from '../lib/realtimeAdapter.js';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Accessibility, BarChart3, Download, Keyboard, LayoutDashboard, LogOut, Menu, PlayCircle, Settings, Shield, Smartphone, X } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Accessibility, BarChart3, Download, Keyboard, LayoutDashboard, LogOut, PlayCircle, Settings, Shield, Smartphone } from 'lucide-react';
 import { SPRING_PILL, pageVariants } from '../lib/motion.js';
 import { useAuth } from '../context/authContextValue.js';
 import { setPref, usePrefs } from '../lib/prefs.js';
@@ -76,7 +79,6 @@ export default function Layout() {
   const prefs = usePrefs();
   const nav = useNavigate();
   const location = useLocation();
-  const [open, setOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const links = NAV[user?.role] ?? [];
@@ -146,10 +148,11 @@ export default function Layout() {
                 className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-xs font-semibold text-primary transition hover:bg-primary/15 md:hidden"
               >
                 <Download size={14} aria-hidden />
-                <span>Install</span>
+                <span className="hidden sm:inline">Install</span>
               </button>
             )}
-            <ThemeToggle />
+            <button type="button" onClick={themedReload} aria-label="Reload app" className="pwa-only rounded-lg border border-line p-1.5 text-muted"><RotateCw size={18} aria-hidden /></button>
+            <span className="hidden md:inline-flex"><ThemeToggle /></span>
             <button type="button" aria-pressed={prefs.a11y} onClick={() => setPref({ a11y: !prefs.a11y })} className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium ${prefs.a11y ? 'border-primary text-primary' : 'border-line text-muted hover:text-ink'}`} title="Larger text and high contrast">
               <Accessibility size={15} aria-hidden /> <span className="hidden sm:inline">Easy read</span>
             </button>
@@ -157,32 +160,23 @@ export default function Layout() {
             <button type="button" onClick={() => setShortcutsOpen(true)} className="hidden items-center justify-center rounded-lg border border-line p-1.5 text-muted hover:text-ink lg:inline-flex" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"><Keyboard size={15} aria-hidden /></button>
             <span className="hidden whitespace-nowrap text-xs text-muted 2xl:inline">{user?.name} · {user?.role}</span>
             <button type="button" onClick={out} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-2.5 py-1.5 text-xs text-muted hover:text-ink"><LogOut size={15} aria-hidden /> <span className="hidden sm:inline">Sign out</span></button>
-            <button type="button" className="rounded-lg border border-line p-1.5 md:hidden" aria-expanded={open} aria-label="Menu" onClick={() => setOpen(!open)}>
-              {open ? <X size={18} /> : <Menu size={18} />}
-            </button>
+            <NavLink to="/settings" aria-label="Settings" className="rounded-lg border border-line p-1.5 text-muted md:hidden"><Settings size={18} aria-hidden /></NavLink>
           </div>
         </div>
-        {open && (
-          <nav className="flex flex-col gap-1 border-t border-line p-2 md:hidden" aria-label="Main (mobile)">
-            {links.map(([to, label, Icon]) => (
-              <NavLink key={to} to={to} className={linkCls} onClick={() => setOpen(false)}><Icon size={16} aria-hidden /> {label}</NavLink>
-            ))}
-          </nav>
-        )}
       </header>
       <RelayStatusBanner />
+      {shouldUseSseTransport() && ['/dashboard', '/demo'].includes(location.pathname) && (
+        <p className="no-print border-b border-line px-4 py-1.5 text-center text-xs text-warning">Network conditions, SMS and mesh relay are SIMULATED. Updates arrive every few seconds.</p>
+      )}
       <main id="main" className="mx-auto max-w-7xl px-4 py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-5">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
+        <motion.div
             key={location.pathname}
             variants={pageVariants}
             initial="initial"
             animate="animate"
-            exit="exit"
           >
             <Outlet />
           </motion.div>
-        </AnimatePresence>
       </main>
       <nav
         aria-label="Mobile quick navigation"

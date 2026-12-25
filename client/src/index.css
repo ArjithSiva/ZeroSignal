@@ -217,3 +217,26 @@ html[data-reduced-motion="on"] *, html[data-reduced-motion="on"] *::before, html
   .glass { background: #fff !important; border-color: #ccc !important; box-shadow: none !important; backdrop-filter: none; }
   .text-muted, .text-ink, .text-faint { color: #000 !important; }
 }
+
+/* Popups need a solid panel so the page behind doesn't show through. */
+[role="dialog"].glass, [role="dialog"] > .glass { background: var(--color-surface); }
+
+/* Installed app only: no zoom, long-press menu or pull-to-refresh. */
+html[data-standalone] body { overscroll-behavior: none; touch-action: pan-x pan-y; -webkit-touch-callout: none; user-select: none; }
+html[data-standalone] :is(input, textarea) { user-select: text; }
+
+/* Tabs and options */
+:is(a, button, summary, [role="option"]) { transition: color .18s, background-color .18s, border-color .18s, transform .12s; }
+:is(a, button):active { transform: scale(.97); }
+details[open] > :not(summary) { animation: reveal .2s ease-out; }
+@keyframes reveal { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { :is(a, button):active { transform: none; } details[open] > * { animation: none; } }
+
+/* Installed app: themed reload */
+.pwa-only { display: none; }
+html[data-standalone] .pwa-only { display: inline-flex; }
+.reload-screen { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--color-canvas); }
+.reload-screen i { width: 14px; height: 48px; border-radius: 7px; background: var(--color-primary); animation: bars .8s ease-in-out infinite; }
+.reload-screen i:nth-child(2) { animation-delay: .15s; }
+.reload-screen i:nth-child(3) { animation-delay: .3s; }
+@keyframes bars { 0%, 100% { transform: scaleY(.4); opacity: .4; } 50% { transform: scaleY(1); opacity: 1; } }

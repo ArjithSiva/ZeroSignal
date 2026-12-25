@@ -74,7 +74,7 @@ describe('Phase 12B: service worker v3 guards', () => {
   const src = fs.readFileSync(swPath, 'utf8');
 
   it('bumps cache version to v3 and defines bounded MEDIA_LRU_MAX', () => {
-    expect(src).toContain("const SHELL_CACHE = 'zerosignal-shell-v3'");
+    expect(src).toContain("const SHELL_CACHE = 'zerosignal-shell-v4'");
     expect(src).toContain("const RUNTIME_CACHE = 'zerosignal-runtime-v3'");
     expect(src).toContain("const MEDIA_CACHE = 'zerosignal-media-v3'");
     expect(src).toContain('const MEDIA_LRU_MAX = 20');

@@ -108,6 +108,8 @@ export function createAiService(groq, { gemini = null, bhashini = null, cache = 
       e.reason = reason;
       e.latencyMs = Date.now() - started;
       e.error = failureText(err);
+      // Kept for the health panel; separate from AiUsage so analytics are not double counted.
+      await cache?.setJson?.(`zs:lasterr:${providerName}`, { at: Date.now(), error: `${reason}: ${String(err.message).slice(0, 150)}` }, 7 * 86_400).catch(() => {});
       throw e;
     }
   }

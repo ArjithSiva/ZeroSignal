@@ -207,3 +207,65 @@ Plan of record: [zerosignal_implementation_plan.md](zerosignal_implementation_pl
 - **Docs (`docs/DEPLOY.md`, `server/.env.example`, `README.md`):** Documented `RATE_LIMIT_MAX=1500`, noted that operators should verify and override `GROQ_MODEL` / `GEMINI_MODEL` with active model IDs for their own keys, and softened the unverified `"Vercel Functions supports native WebSockets as of Oct 2026"` claim.
 - **Clean-install verification (fresh clone, zero stale `node_modules`):** `npm ci` (430 packages) → `npm test` **30/30 files, 544/544 passed** (`shared` 106/106, `server` 303/303, `client` 135/135) → `npm run build` passed in 8.72s.
 - **Render production install & boot check:** `npm ci --omit=dev --workspace=shared --workspace=server` (171 packages) → booted cleanly with `ZeroSignal API + Socket.IO listening on :10000 (production); AI Groq off / Gemini off` (zero `ERR_MODULE_NOT_FOUND`).
+
+
+## 2026-12-25: Vercel stage 1 fixes
+- Admin health no longer returns 500 (serverless `stats()`).
+- Broadcast page no longer goes blank; added an error screen with Reload.
+- Service worker `clone` errors fixed (shell cache v4).
+- Receivers only accept their own broadcast's alerts and get recent ones on join.
+- Not yet on Vercel: receiver presence, acknowledgements, delivery status, network control, quality tiers.
+
+Decisions (2026-12-25): stay on Vercel only and rebuild realtime; finish mesh, SMS, HUD, HLS/LiveKit; splash and reload use filling signal bars (navy/cyan).
+
+Files changed: server/src/serverless.js, server/src/services/realtimeBus.js, client/public/sw.js, client/src/lib/socket.js, client/src/lib/receiverClient.js, client/src/components/ErrorBoundary.jsx (new), client/src/main.jsx, client/tests/realtimeAdapter.test.js, client/tests/phase12B.test.js.
+
+## 2026-12-25: stage 2a
+- Page switching no longer waits for an exit animation (likely cause of blank pages).
+- Relay banner only shows when the connection stays down.
+- Mobile header: Settings replaces the duplicate menu; theme switch lives in Settings.
+- Solid popups (shortcuts, Ctrl+K); role dropdown spacing.
+- Installed app: zoom, long-press and pull-to-refresh disabled.
+- Admin: live Groq/Gemini model list (`GET /api/admin/models`).
+- Decided: LiveKit for live media, drop HLS, SMS and mesh as labelled simulations (not built yet).
+- Pending: receiver presence/acks, simulation labels, splash/reload, icon, offline news.
+- Files: Layout.jsx, Admin.jsx, admin.js, socket.js, index.css, main.jsx, lib/appShell.js (new).
+
+## 2026-12-25: stage 2b
+- Vercel: receiver list, received / safe / need-help replies (refresh every few seconds).
+- Signal-bar splash; unclipped Android icon (`icon-maskable.png`).
+- Pending: delivery ticks, network control, quality tiers, simulation labels, LiveKit, HLS removal, themed reload/update button, admin panels, offline news (proposed: NDMA SACHET, not confirmed).
+- Files: routes/presence.js (new), app.js, socket.js, useOps.js, ActivityLog.jsx, index.html, manifests.
+
+## 2026-12-25: stage 2c
+- Default Groq model is now `openai/gpt-oss-120b` (llama-3.3-70b-versatile shut down 2026-08-16). A `GROQ_MODEL` env var overrides it.
+- Settings: "Update app" button with signal-bar screen.
+- Files: env.js, .env.example, groq.js, Settings.jsx.
+
+## 2026-12-25: stage 2d
+- On Vercel the media chain is LiveKit then simulated (HLS removed there).
+- Official NDMA SACHET alerts on the Receiver page, saved for offline use (`GET /api/news`).
+- Admin: today's summary (`GET /api/admin/today`).
+- Simulation-only notice on Broadcast and Demo.
+- Pending: provider last error, storage cleanup preview, offline cold start check; HLS code not yet deleted.
+- Files: news.js, news.test.js, OfficialNews.jsx (new), app.js, admin.js, serverless.js, Admin.jsx, Layout.jsx, Receiver.jsx.
+
+## 2026-12-25: stage 2e
+- System health shows the last Groq and Gemini error (kept 7 days).
+- Storage cleanup shows file count and size and asks before deleting.
+- Pending: live delivery ticks, network control, quality tiers, mesh/SMS, HLS code removal.
+- Files: ai.js, admin.js, Admin.jsx.
+
+## 2026-12-25: stage 3 (Vercel realtime)
+- Delivery status, sent-alert list, remote network controls and quality tiers work by polling.
+- SMS and mesh relay are SIMULATED on the receiver.
+- Pending: HLS code kept (used by local development and tests); four-receiver Demo and offline cold start not verified.
+- Files: serverlessSim.js, serverlessSim.test.js (new), socket.js, presence.js, useOps.js, Layout.jsx, realtimeAdapter.test.js.
+
+## 2026-12-25: stage 4
+- Default limits: 1500 requests and 100 AI calls per minute (env vars override).
+- Offline opening: cached basic profile and visited screens.
+- Installed app: themed reload button; autocomplete off on non-sign-in fields (Chrome may still show its bar).
+- Tab, button and option transitions.
+- Pending: last error for Bhashini, Cloudinary and mail; performance pass.
+- Files: env.js, AuthContext.jsx, sw.js, appShell.js, Layout.jsx, index.css.

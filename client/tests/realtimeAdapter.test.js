@@ -112,8 +112,8 @@ describe('Phase 14B: Client SSE realtime adapter', () => {
     expect(status).toHaveBeenCalledWith({ status: 'ENDED' });
 
     const ackCb = vi.fn();
-    shim.emit('alert:ack', { messageId: 'a3' }, ackCb);
-    expect(ackCb).toHaveBeenCalledWith({ ok: true, serverless: true, event: 'alert:ack' });
+    shim.emit('unknown:event', {}, ackCb);
+    expect(ackCb).toHaveBeenCalledWith(expect.objectContaining({ ok: false })); // never claim an ack the server did not record
 
     shim.disconnect();
     expect(shim.connected).toBe(false);

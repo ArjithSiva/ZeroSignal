@@ -37,6 +37,14 @@ function Health({ health }) {
   if (!health) return <Spinner label="Checking systems" />;
   const { api: a, mongodb, redis, mail, bhashini, cloudinary, socketio, groq, streaming } = health;
   const runCleanup = async () => {
+    try {
+      const { data } = await api.get('/admin/media/preview');
+      if (!data.count) return void toast.success('Nothing older than 30 days to delete.');
+      // The server deletes up to 50 per run.
+      if (!window.confirm(`Delete expired media? ${data.count} file(s), ${(data.bytes / 1e6).toFixed(1)} MB (up to 50 per run). This cannot be undone.`)) return;
+    } catch {
+      return void toast.error('Could not load the preview.');
+    }
     setCleaning(true);
     try {
       const { data } = await api.post('/admin/media/cleanup');
@@ -84,6 +92,9 @@ function Health({ health }) {
         )}
         <HealthRow title="Streaming" status={streaming.status} detail={streaming.note ?? streaming.provider} />
       </ul>
+      {['groq', 'gemini'].map((n) => health[n]?.lastError && (
+        <p key={n} className="text-xs text-warning">Last {n} error ({new Date(health[n].lastError.at).toLocaleString()}): {health[n].lastError.error}</p>
+      ))}
       {cloudinary && (
         <div className="flex justify-end">
           <button
@@ -153,7 +164,7 @@ function Users({ users, me, reload }) {
               <tr key={u.id} className="border-t border-line align-middle">
                 <td className="py-1.5 pr-3">{u.name}</td>
                 <td className="pr-3 text-muted">{u.email}</td>
-                <td className="pr-3">
+                <td className="py-1.5 pr-3">
                   <Select
                     compact
                     className="w-32"
@@ -222,6 +233,45 @@ function Audit() {
         <tbody>{events.map((e) => <tr key={e.id} className="border-t border-line"><td className="num py-1.5 pr-3 text-xs text-muted">{new Date(e.at).toLocaleString()}</td><td className="pr-3 font-mono text-xs">{e.type}</td><td className="text-xs text-muted">{e.ip ?? ''}</td></tr>)}</tbody>
       </table>
     </div>
+  );
+}
+
+function Models() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const load = () => {
+    setError('');
+    api.get('/admin/models').then((r) => setData(r.data)).catch(() => setError('Could not load models.'));
+  };
+  useEffect(load, []);
+  return (
+    <div className="space-y-3 text-sm">
+      {error && <p className="text-critical">{error}</p>}
+      {data && Object.entries(data).map(([name, p]) => (
+        <details key={name}>
+          <summary className="cursor-pointer py-1 font-semibold capitalize">
+            {name} · {p.error ?? `${p.models.length} live`}
+            {!p.error && !p.models.includes(p.current) && <span className="text-warning"> · {p.current} is not listed</span>}
+          </summary>
+          <ul className="max-h-48 overflow-y-auto pl-3 font-mono text-xs text-muted">
+            {p.models.map((m) => <li key={m} className="py-0.5">{m}{m === p.current ? ' (in use)' : ''}</li>)}
+          </ul>
+        </details>
+      ))}
+      <button type="button" onClick={load} className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted">Refresh</button>
+    </div>
+  );
+}
+
+function Today() {
+  const [t, setT] = useState(null);
+  useEffect(() => { api.get('/admin/today').then((r) => setT(r.data)).catch(() => {}); }, []);
+  return (
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {[['Alerts', t?.alerts], ['Broadcasts started', t?.broadcasts], ['Safe replies', t?.safe], ['Need help', t?.needHelp]].map(([label, n]) => (
+        <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="num text-2xl font-bold">{n ?? '–'}</dd></div>
+      ))}
+    </dl>
   );
 }
 
@@ -301,6 +351,8 @@ export default function Admin() {
               </dl>
             </Card>
           </div>
+          <Card title="Today"><Today /></Card>
+          <Card title="AI models"><Models /></Card>
           <Card title="Users"><Users users={users} me={me} reload={loadAll} /></Card>
           <Card title="Audit trail"><Audit /></Card>
         </>

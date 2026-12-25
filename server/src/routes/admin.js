@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { AiUsage, Broadcast, EmergencyMessage, NetworkMetric, QualityEvent, ReceiverSession, User } from '../models/index.js';
+import { Acknowledgment, AiUsage, Broadcast, MediaAsset, EmergencyMessage, NetworkMetric, QualityEvent, ReceiverSession, User } from '../models/index.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { objectId, validate } from '../middleware/validate.js';
 import { aiStats } from '../services/analytics.js';
@@ -90,7 +90,47 @@ export function adminRoutes({ config, ai, realtime, startedAt, limiters, account
   const ctxOf = (req) => ({ ip: req.ip, userAgent: req.get('user-agent') ?? null });
   const ROLE = z.enum(['admin', 'broadcaster', 'receiver']);
 
-  r.get('/health', asyncHandler(async (_req, res) => res.json(await collectHealth({ config, ai, realtime, startedAt, media, cache }))));
+  r.get('/health', asyncHandler(async (_req, res) => {
+    const health = await collectHealth({ config, ai, realtime, startedAt, media, cache });
+    for (const name of ['groq', 'gemini']) health[name].lastError = (await cache?.getJson?.(`zs:lasterr:${name}`).catch(() => null)) ?? null;
+    res.json(health);
+  }));
+
+  r.get('/media/preview', asyncHandler(async (_req, res) => {
+    const [row] = await MediaAsset.aggregate([{ $match: { expiresAt: { $lte: new Date() } } }, { $group: { _id: null, count: { $sum: 1 }, bytes: { $sum: '$bytes' } } }]);
+    res.json({ count: row?.count ?? 0, bytes: row?.bytes ?? 0 });
+  }));
+
+  // Models each provider offers to our keys right now.
+  r.get('/models', asyncHandler(async (_req, res) => {
+    const list = async (key, current, url, headers, pick) => {
+      if (!key) return { current, models: [], error: 'API key not set' };
+      try {
+        const out = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+        if (!out.ok) return { current, models: [], error: `HTTP ${out.status}` };
+        return { current, models: pick(await out.json()).sort() };
+      } catch (err) {
+        return { current, models: [], error: err.name === 'TimeoutError' ? 'Timed out' : 'Request failed' };
+      }
+    };
+    const [groq, gemini] = await Promise.all([
+      list(config.groq?.apiKey, config.groq?.model, 'https://api.groq.com/openai/v1/models', { Authorization: `Bearer ${config.groq?.apiKey}` }, (j) => (j.data ?? []).map((m) => m.id)),
+      list(config.gemini?.apiKey, config.gemini?.model, 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { 'x-goog-api-key': config.gemini?.apiKey }, (j) => (j.models ?? []).filter((m) => m.supportedGenerationMethods?.includes('generateContent')).map((m) => m.name.replace('models/', ''))),
+    ]);
+    res.json({ groq, gemini });
+  }));
+
+  r.get('/today', asyncHandler(async (_req, res) => {
+    const IST = 5.5 * 3600_000;
+    const since = new Date(Math.floor((Date.now() + IST) / 86_400_000) * 86_400_000 - IST); // midnight in India
+    const [alerts, broadcasts, safe, needHelp] = await Promise.all([
+      EmergencyMessage.countDocuments({ sentAt: { $gte: since } }),
+      Broadcast.countDocuments({ startedAt: { $gte: since } }),
+      Acknowledgment.countDocuments({ status: 'SAFE', at: { $gte: since } }),
+      Acknowledgment.countDocuments({ status: 'NEED_HELP', at: { $gte: since } }),
+    ]);
+    res.json({ alerts, broadcasts, safe, needHelp });
+  }));
 
   r.post('/media/cleanup', asyncHandler(async (_req, res) => {
     const out = await purgeExpiredCloudinaryMedia({ cloudinary });

@@ -23,6 +23,34 @@ function Toggle({ id, label, hint, checked, onChange }) {
   );
 }
 
+/** Fetches the newest version: drops the service worker and cached files, then reloads. */
+function UpdateApp() {
+  const [busy, setBusy] = useState(false);
+  const update = async () => {
+    if (!navigator.onLine) return toast.error('You are offline. Connect to update.');
+    setBusy(true);
+    try {
+      for (const reg of (await navigator.serviceWorker?.getRegistrations()) ?? []) await reg.unregister();
+      for (const key of (await window.caches?.keys()) ?? []) if (key.startsWith('zerosignal-shell')) await caches.delete(key);
+    } finally {
+      window.location.reload();
+    }
+  };
+  return (
+    <Card title="App version">
+      <button type="button" onClick={update} disabled={busy} className="rounded-lg border border-primary px-4 py-2 text-sm text-primary">Update app</button>
+      {busy && (
+        <div role="status" className="fixed inset-0 z-[90] flex flex-col items-center justify-center gap-4 bg-canvas">
+          <div className="flex h-14 items-end gap-2" aria-hidden>
+            {[24, 40, 56].map((h, i) => <span key={h} className="w-3.5 animate-pulse rounded-full bg-primary" style={{ height: h, animationDelay: `${i * 150}ms` }} />)}
+          </div>
+          <p className="text-sm text-muted">Updating ZeroSignal…</p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function Settings() {
   const { user, setUser } = useAuth();
   const prefs = usePrefs();
@@ -145,6 +173,8 @@ export default function Settings() {
         <p className="flex items-start gap-2 text-sm text-muted"><BadgeCheck size={16} className="mt-0.5 shrink-0 text-success" aria-hidden /> Every alert is signed with Ed25519 by the server. This browser checks the signature before showing it as verified, and again each time a cached alert is read.</p>
         <p className="mt-2 break-all text-xs text-muted">Server public key: <code className="text-ink">{key ?? 'unavailable (offline and not cached yet)'}</code></p>
       </Card>
+
+      <UpdateApp />
 
       <Card title="Install">
         <p className="flex items-start gap-2 text-sm text-muted"><Smartphone size={16} className="mt-0.5 shrink-0" aria-hidden /> ZeroSignal installs as an app and keeps working as a shell when offline.</p>

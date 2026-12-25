@@ -116,6 +116,7 @@ export function createReceiverClient(opts) {
 
   async function handleAlert({ alert, channel = 'TEXT+MEDIA', simulated = false, via = null, bytes = 0 }) {
     if (!alert?.id) return;
+    if (alert.broadcastId && alert.broadcastId !== broadcastId) return; // another broadcast's alert
     const entry = { ...alert, channel, simulated, via, bytes, receivedAt: now(), verification: 'pending', superseded: false, acknowledged: false };
     set((s) => ({ alerts: [entry, ...s.alerts.filter((a) => a.id !== alert.id)].slice(0, MAX_ALERTS) }));
 

@@ -164,7 +164,7 @@ export function loadConfig(rawEnv = process.env) {
     media,
     groq: {
       apiKey: env.GROQ_API_KEY || '',
-      model: env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+      model: env.GROQ_MODEL || 'openai/gpt-oss-120b',
       timeoutMs: toInt(env.GROQ_TIMEOUT_MS, 8000),
       baseUrl: env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
     },
@@ -192,9 +192,9 @@ export function loadConfig(rawEnv = process.env) {
     },
     rateLimit: {
       windowMs: toInt(env.RATE_LIMIT_WINDOW_MS, 60_000),
-      max: toInt(env.RATE_LIMIT_MAX, 300),
+      max: toInt(env.RATE_LIMIT_MAX, 1500),
       authMax: toInt(env.RATE_LIMIT_AUTH_MAX, 20),
-      aiMax: toInt(env.RATE_LIMIT_AI_MAX, 20),
+      aiMax: toInt(env.RATE_LIMIT_AI_MAX, 100),
     },
     warnings,
   });

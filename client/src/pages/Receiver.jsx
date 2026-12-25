@@ -1,3 +1,4 @@
+import OfficialNews from '../components/OfficialNews.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CheckCircle2, ImageOff, Loader2, Radio, Sun, Volume2 } from 'lucide-react';
@@ -31,13 +32,14 @@ function Picker() {
   useEffect(() => {
     api.get('/broadcasts', { params: { limit: 30 } }).then((r) => setRows(r.data.broadcasts)).catch((e) => setError(errorMessage(e)));
   }, []);
-  if (error) return <Card><p role="alert" className="text-critical">{error}</p></Card>;
+  if (error) return <><Card><p role="alert" className="text-critical">{error}</p></Card><OfficialNews /></>;
   if (!rows) return <Spinner label="Finding broadcasts" />;
   const joinable = rows.filter((b) => b.status !== 'ENDED');
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="font-display text-2xl font-bold">Choose a broadcast to receive</h1>
       <p className="mt-1 text-sm text-muted">Only live or scheduled broadcasts can be joined.</p>
+      <OfficialNews />
       <div className="mt-4 flex flex-col gap-2">
         {joinable.length === 0 && <Card><Empty icon={Radio} title="Nothing is live">Ask a broadcaster to start a broadcast to go live.</Empty></Card>}
         {joinable.map((b) => (
