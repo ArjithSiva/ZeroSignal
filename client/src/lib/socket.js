@@ -88,7 +88,7 @@ export function createSseSocketShim(adapterOpts = {}) {
   // Alerts sent before this receiver subscribed.
   const replay = async (broadcastId) => {
     try {
-      const res = await fetch('/api/realtime/events?mode=poll');
+      const res = await fetch(`/api/realtime/events?mode=poll&broadcastId=${encodeURIComponent(broadcastId)}`);
       const { events = [] } = await res.json();
       for (const ev of events) {
         if (ev.event === 'alert:received' && ev.payload?.alert?.broadcastId === broadcastId) sim?.deliver(ev.payload);
@@ -100,7 +100,15 @@ export function createSseSocketShim(adapterOpts = {}) {
 
   let me = null; // the receiver this page joined as
   let beat = null;
-  const stopBeat = () => clearInterval(beat);
+  let onBeatVis = null;
+  const stopBeat = () => {
+    clearInterval(beat);
+    beat = null;
+    if (onBeatVis) {
+      document.removeEventListener('visibilitychange', onBeatVis);
+      onBeatVis = null;
+    }
+  };
   const done = (promise, cb) => promise.then((res) => cb?.({ ok: true, ...res })).catch(() => cb?.({ ok: false, error: { message: 'Server did not accept it' } }));
 
   const shim = {
@@ -146,7 +154,13 @@ export function createSseSocketShim(adapterOpts = {}) {
             .catch(() => {});
         stopBeat();
         ping();
-        beat = setInterval(ping, 5000);
+        beat = setInterval(() => {
+          if (!document.hidden) ping();
+        }, 5000);
+        onBeatVis = () => {
+          if (!document.hidden) ping();
+        };
+        document.addEventListener('visibilitychange', onBeatVis);
         api
           .get(`/broadcasts/${data.broadcastId}`)
           .then((res) => {

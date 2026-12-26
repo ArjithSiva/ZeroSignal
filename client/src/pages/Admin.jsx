@@ -92,8 +92,15 @@ function Health({ health }) {
         )}
         <HealthRow title="Streaming" status={streaming.status} detail={streaming.note ?? streaming.provider} />
       </ul>
-      {['groq', 'gemini'].map((n) => health[n]?.lastError && (
-        <p key={n} className="text-xs text-warning">Last {n} error ({new Date(health[n].lastError.at).toLocaleString()}): {health[n].lastError.error}</p>
+      {[
+        ['groq', 'Groq'],
+        ['gemini', 'Gemini'],
+        ['bhashini', 'Bhashini'],
+        ['cloudinary', 'Cloudinary'],
+        ['mail', 'Email'],
+        ['streaming', 'LiveKit'],
+      ].map(([key, label]) => health[key]?.lastError && (
+        <p key={key} className="text-xs text-warning">Last {label} error ({new Date(health[key].lastError.at).toLocaleString()}): {health[key].lastError.error}</p>
       ))}
       {cloudinary && (
         <div className="flex justify-end">
@@ -314,8 +321,18 @@ export default function Admin() {
     return () => { cancelled = true; };
   }, [loadHealth]);
   useEffect(() => {
-    const t = setInterval(loadHealth, 5000);
-    return () => clearInterval(t);
+    const tick = () => {
+      if (!document.hidden) loadHealth();
+    };
+    const t = setInterval(tick, 5000);
+    const onVis = () => {
+      if (!document.hidden) loadHealth();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, [loadHealth]);
 
   const c = overview?.counts;

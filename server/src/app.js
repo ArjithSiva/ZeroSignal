@@ -40,12 +40,12 @@ export function createApp({
   realtime,
   cache = createRedisCache(config.redis),
   bhashini = createBhashiniClient(config.bhashini, { cache }),
-  cloudinary = createCloudinaryService(config.cloudinary),
+  cloudinary = createCloudinaryService(config.cloudinary, { cache }),
   limiters = createLimiters(config.rateLimit, cache),
   repos = createMongoAccountRepos(),
-  mailer = createMailer(config.mail),
+  mailer = createMailer(config.mail, { cache }),
   accounts = createAccountService({ repos, config, mailer, hasher: createHasher(config.auth.argon2) }),
-  media = createMediaService({ config }),
+  media = createMediaService({ config, cache }),
 }) {
   const app = express();
   const startedAt = Date.now();
@@ -134,8 +134,16 @@ export function createApp({
   const realtimeBus = getDefaultRealtimeBus(config.redis);
   app.get('/api/realtime/events', async (req, res) => {
     const since = String(req.get('last-event-id') || req.query.since || '').trim();
+    const broadcastId = String(req.query.broadcastId || '').trim();
     const isPoll = req.query.mode === 'poll' || req.get('accept') === 'application/json';
-    const { events, nextCursor } = await readRealtimeEventsSince(since, 50, realtimeBus);
+    const raw = await readRealtimeEventsSince(since, 50, realtimeBus);
+    const events = broadcastId
+      ? raw.events.filter((ev) => {
+          const evBroadcastId = ev.payload?.alert?.broadcastId ?? ev.payload?.broadcastId ?? null;
+          return !evBroadcastId || String(evBroadcastId) === broadcastId;
+        })
+      : raw.events;
+    const nextCursor = raw.nextCursor;
 
     if (isPoll) {
       return res.set('Cache-Control', 'no-store').json({ events, nextCursor });

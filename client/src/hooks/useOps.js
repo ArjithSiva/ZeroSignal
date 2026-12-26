@@ -74,9 +74,17 @@ export function useOps(broadcastId) {
     };
     Object.entries(h).forEach(([e, fn]) => socket.on(e, fn));
     if (socket.connected) join();
-    const refresh = socket.serverless ? setInterval(join, 8000) : null; // no server push for these on Vercel
+    const tick = () => {
+      if (!document.hidden) join();
+    };
+    const refresh = socket.serverless ? setInterval(tick, 8000) : null; // no server push for these on Vercel
+    const onVis = () => {
+      if (socket.serverless && !document.hidden) join();
+    };
+    document.addEventListener('visibilitychange', onVis);
     return () => {
       clearInterval(refresh);
+      document.removeEventListener('visibilitychange', onVis);
       Object.entries(h).forEach(([e, fn]) => socket.off(e, fn));
       socket.emit('ops:leave', { broadcastId });
     };
