@@ -20,3 +20,22 @@ server/.keys/
 
 # local seed credentials — never commit
 SEED_CREDENTIALS.local.md
+
+# mobile signing secrets — never commit
+*.jks
+*.keystore
+*.p12
+*.b64
+mobile/android/key.properties
+mobile/android/app/*.jks
+mobile/android/app/*.keystore
+
+# Flutter build artifacts
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/windows/flutter/ephemeral/
+mobile/android/.gradle/
+mobile/android/local.properties

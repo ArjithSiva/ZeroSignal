@@ -9,6 +9,8 @@ export default [
       '**/dist/**',
       '**/node_modules/**',
       '**/coverage/**',
+      // Native Flutter app is linted via `flutter analyze`, not ESLint.
+      'mobile/**',
       // Service worker runs in ServiceWorkerGlobalScope (kept separate from app/server lint).
       'client/public/sw.js',
     ],
