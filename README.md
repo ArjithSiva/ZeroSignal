@@ -291,3 +291,25 @@ Helmet; CORS allowlist with credentials only for allowed origins; JWT pinned to 
 - `/api/realtime/events` accepts optional `?broadcastId=<id>` for server-side filtering.
 - Admin, ops, and presence polling pause automatically when the tab is hidden (`document.hidden`).
 - Added `server/tests/healthErrors.test.js` and `server/tests/presence.test.js`.
+
+## Native Apps (Android & Windows)
+
+A native Flutter client lives in `mobile/` (Android package ID: `com.zerosignal.app`, Windows desktop runner: `ZeroSignal`). It connects directly to the live API (`https://zerosignals.vercel.app`, overridable via `--dart-define=API_BASE_URL=...`), verifies Ed25519 alert signatures offline using the exact canonical sorted-key JSON format from `shared/src/compact.js`, supports offline cold start, Read Aloud (TTS), Survival Mode (`wakelock_plus`), LiveKit 2.x live video viewing, and Broadcaster Ops.
+
+### Download from GitHub Releases
+1. Open the repository's **Releases** page on GitHub.
+2. Download the latest artifacts:
+   - `ZeroSignal-vX.Y.Z-android.apk` (+ `.sha256` checksum)
+   - `ZeroSignal-vX.Y.Z-windows-x64.zip` (+ `.sha256` checksum)
+3. On Android, install the APK (allow installing from your browser/files app if prompted). On Windows, extract the `.zip` and run `zerosignal_mobile.exe`.
+
+### Local Development
+```powershell
+cd mobile
+flutter pub get
+flutter analyze
+flutter test
+flutter run --dart-define=API_BASE_URL=https://zerosignals.vercel.app
+```
+
+Release builds are automated via `.github/workflows/release-native-apps.yml` (triggered on `v*` git tags or manual `workflow_dispatch`). See [DEPLOYMENT.md](DEPLOYMENT.md#native-app-releases-github-actions) for the 4 required Android signing secrets.

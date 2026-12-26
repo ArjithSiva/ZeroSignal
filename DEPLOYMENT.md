@@ -193,3 +193,40 @@ Replace `https://<your-app>.vercel.app` and `<CRON_SECRET>` with your values:
 - Added route and unit test suites: `server/tests/healthErrors.test.js` and `server/tests/presence.test.js`.
 - Verified live endpoints on `https://zerosignals.vercel.app` (`/api/health` 200 DB up, `/api/alerts/public-key` 200 Ed25519, `/api/news` 200, `/api/admin/*` 401, `/api/cron/cleanup-media` 401 unauthenticated).
 - Pending manual checks: Vercel env vars (`GROQ_MODEL`, `CRON_SECRET`), real Resend inbox delivery, phone PWA/offline cold start, LiveKit video call, and authenticated `CRON_SECRET` 200 run.
+
+## Native App Releases (GitHub Actions)
+
+`.github/workflows/release-native-apps.yml` builds and publishes signed Android APKs and Windows x64 bundles automatically whenever a tag matching `v*` is pushed (or via manual **Run workflow** dispatch with a version input).
+
+### Required GitHub Actions Secrets (Android Signing)
+
+Add these 4 repository secrets under **Settings → Secrets and variables → Actions**:
+
+| Secret | Description |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Base64-encoded contents of your release `.jks` keystore (`[Convert]::ToBase64String([IO.File]::ReadAllBytes("release.jks"))` on Windows, or `base64 -w0 release.jks` on Linux/macOS). |
+| `ANDROID_KEYSTORE_PASSWORD` | Password for the `.jks` keystore (`storePassword`). |
+| `ANDROID_KEY_ALIAS` | Alias name of the signing key inside the keystore (`keyAlias`). |
+| `ANDROID_KEY_PASSWORD` | Password for the signing key (`keyPassword`). |
+
+Generate a new release keystore (one-time, keep it backed up offline — never commit it):
+
+```powershell
+keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias zerosignal
+```
+
+All signing artifacts (`*.jks`, `*.keystore`, `*.p12`, `*.b64`, `mobile/android/key.properties`) are strictly ignored in `.gitignore`.
+
+### Cutting a Release
+Once the 4 secrets are configured:
+
+```powershell
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+GitHub Actions will:
+1. Run `flutter pub get`, `flutter analyze`, and `flutter test` on `ubuntu-latest`.
+2. Decode the signing secrets into `mobile/android/app/release.jks` + `mobile/android/key.properties`, build `ZeroSignal-v1.0.0-android.apk`, compute its SHA-256 checksum, and delete the signing files in an `if: always()` cleanup step.
+3. Build the Windows x64 release bundle on `windows-latest`, archive it as `ZeroSignal-v1.0.0-windows-x64.zip`, and compute its SHA-256 checksum.
+4. Publish both artifacts and `.sha256` files to GitHub Releases via `softprops/action-gh-release@v2`.
