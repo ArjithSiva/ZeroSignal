@@ -285,3 +285,9 @@ Helmet; CORS allowlist with credentials only for allowed origins; JWT pinned to 
 - Tab, button and option transitions.
 - Pending: last error for Bhashini, Cloudinary and mail; performance pass.
 - Files: env.js, AuthContext.jsx, sw.js, appShell.js, Layout.jsx, index.css.
+
+## 2026-12-26: Stage 8 verification & hardening
+- System health tracks sanitized 7-day last errors across Groq, Gemini, Bhashini, Cloudinary, Resend/SMTP mail, and LiveKit.
+- `/api/realtime/events` accepts optional `?broadcastId=<id>` for server-side filtering.
+- Admin, ops, and presence polling pause automatically when the tab is hidden (`document.hidden`).
+- Added `server/tests/healthErrors.test.js` and `server/tests/presence.test.js`.

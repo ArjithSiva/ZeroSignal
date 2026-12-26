@@ -185,3 +185,11 @@ Replace `https://<your-app>.vercel.app` and `<CRON_SECRET>` with your values:
 - Tab, button and option transitions.
 - Pending: last error for Bhashini, Cloudinary and mail; performance pass.
 - Files: env.js, AuthContext.jsx, sw.js, appShell.js, Layout.jsx, index.css.
+
+## 2026-12-26: Stage 8 verification & hardening
+- System health now records and displays sanitized 7-day last errors for Bhashini, Cloudinary, Resend/SMTP mail, and LiveKit alongside Groq and Gemini (`server/src/services/healthErrors.js`).
+- `/api/realtime/events` supports optional `?broadcastId=<id>` server-side filtering (used by receiver replay in `client/src/lib/socket.js`).
+- Background polling pauses when `document.hidden` and refreshes immediately on `visibilitychange` (`Admin.jsx`, `useOps.js`, `socket.js` presence heartbeat).
+- Added route and unit test suites: `server/tests/healthErrors.test.js` and `server/tests/presence.test.js`.
+- Verified live endpoints on `https://zerosignals.vercel.app` (`/api/health` 200 DB up, `/api/alerts/public-key` 200 Ed25519, `/api/news` 200, `/api/admin/*` 401, `/api/cron/cleanup-media` 401 unauthenticated).
+- Pending manual checks: Vercel env vars (`GROQ_MODEL`, `CRON_SECRET`), real Resend inbox delivery, phone PWA/offline cold start, LiveKit video call, and authenticated `CRON_SECRET` 200 run.

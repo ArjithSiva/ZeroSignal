@@ -269,3 +269,9 @@ Files changed: server/src/serverless.js, server/src/services/realtimeBus.js, cli
 - Tab, button and option transitions.
 - Pending: last error for Bhashini, Cloudinary and mail; performance pass.
 - Files: env.js, AuthContext.jsx, sw.js, appShell.js, Layout.jsx, index.css.
+
+## 2026-12-26: Stage 8 verification & hardening
+- Added `server/src/services/healthErrors.js` with secret/email sanitization and wired it into Bhashini, Cloudinary, Resend/SMTP mail, LiveKit, `routes/admin.js`, and `Admin.jsx`.
+- Added optional `?broadcastId=<id>` server-side filtering on `/api/realtime/events` and passed it from `client/src/lib/socket.js` replay.
+- Added `document.hidden` guards + `visibilitychange` refresh for `Admin.jsx` (5s), `useOps.js` (8s), and `socket.js` presence heartbeat (5s).
+- Added `server/tests/healthErrors.test.js` (7 tests) and `server/tests/presence.test.js` (3 tests, `MongoMemoryServer`).
