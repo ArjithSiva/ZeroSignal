@@ -1,4 +1,5 @@
 import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
+import { recordProviderError } from '../healthErrors.js';
 
 /**
  * LiveKit (WebRTC SFU) provider. The browser publishes ONE simulcast stream (720p/480p/240p layers);
@@ -9,7 +10,7 @@ import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
  *
  * `sdk` is injectable so tests can verify grants without network access.
  */
-export function createLivekitProvider(cfg, sdk = { AccessToken, RoomServiceClient }) {
+export function createLivekitProvider(cfg, sdk = { AccessToken, RoomServiceClient }, { cache = null } = {}) {
   const available = Boolean(cfg.url && cfg.apiKey && cfg.apiSecret);
 
   const token = async ({ room, identity, name, grants }) => {
@@ -39,6 +40,7 @@ export function createLivekitProvider(cfg, sdk = { AccessToken, RoomServiceClien
         await Promise.race([client.listRooms(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), timeoutMs))]);
         return { status: 'up', note: 'LiveKit reachable with the configured key' };
       } catch (e) {
+        await recordProviderError(cache, 'livekit', e);
         return { status: 'down', note: `LiveKit probe failed: ${e.message}` };
       }
     },

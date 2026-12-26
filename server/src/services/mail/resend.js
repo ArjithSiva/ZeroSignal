@@ -4,10 +4,11 @@
  * without crashing auth/invite/reset workflows.
  */
 import crypto from 'node:crypto';
+import { recordProviderError } from '../healthErrors.js';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 
-export async function sendViaResend({ apiKey, from, to, subject, text, html, idempotencyKey }, { fetchImpl = fetch, log = console.warn } = {}) {
+export async function sendViaResend({ apiKey, from, to, subject, text, html, idempotencyKey }, { fetchImpl = fetch, log = console.warn, cache = null } = {}) {
   if (!apiKey) {
     log(`[mail:resend] MAIL_API_KEY not set — message to ${to} logged only.\n   subject: ${subject}\n${text.split('\n').map((l) => `   ${l}`).join('\n')}`);
     return { delivered: false, provider: 'resend', sandboxBlocked: false, note: 'MAIL_API_KEY missing; logged server-side.' };
@@ -52,6 +53,7 @@ export async function sendViaResend({ apiKey, from, to, subject, text, html, ide
     }
 
     log(`[mail:resend] Delivery failed (${res.status}) for ${to}: ${message}`);
+    await recordProviderError(cache, 'mail', `Resend HTTP ${res.status}: ${message}`);
     return {
       delivered: false,
       provider: 'resend',
@@ -60,6 +62,7 @@ export async function sendViaResend({ apiKey, from, to, subject, text, html, ide
     };
   } catch (err) {
     log(`[mail:resend] Network error for ${to}: ${err.message}`);
+    await recordProviderError(cache, 'mail', err);
     return {
       delivered: false,
       provider: 'resend',

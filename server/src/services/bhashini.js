@@ -5,6 +5,7 @@
  * Gracefully returns null / disabled when unconfigured so Groq -> Gemini -> Rules fallback runs cleanly.
  */
 import crypto from 'node:crypto';
+import { recordProviderError } from './healthErrors.js';
 
 export const BHASHINI_LANGS = Object.freeze(['en', 'ta', 'hi', 'te', 'ml', 'kn', 'bn']);
 const PIPELINE_CACHE_TTL_SEC = 6 * 3600;
@@ -82,7 +83,11 @@ export function createBhashiniClient(cfg = {}, { cache = null, fetchImpl = fetch
       { fetchImpl, timeoutMs },
     );
 
-    if (!res.ok) throw new BhashiniError('DISCOVERY_FAILED', `ULCA discovery failed (${res.status})`, res.status);
+    if (!res.ok) {
+      const err = new BhashiniError('DISCOVERY_FAILED', `ULCA discovery failed (${res.status})`, res.status);
+      await recordProviderError(cache, 'bhashini', err);
+      throw err;
+    }
     const data = await res.json();
     const callbackUrl = data?.pipelineInferenceAPIEndPoint?.callbackUrl || defaultInferenceUrl;
     const authName = data?.pipelineInferenceAPIEndPoint?.inferenceApiKey?.name || 'Authorization';
@@ -110,7 +115,11 @@ export function createBhashiniClient(cfg = {}, { cache = null, fetchImpl = fetch
       },
       { fetchImpl, timeoutMs },
     );
-    if (!res.ok) throw new BhashiniError('INFERENCE_FAILED', `Dhruva inference failed (${res.status})`, res.status);
+    if (!res.ok) {
+      const err = new BhashiniError('INFERENCE_FAILED', `Dhruva inference failed (${res.status})`, res.status);
+      await recordProviderError(cache, 'bhashini', err);
+      throw err;
+    }
     return res.json();
   }
 

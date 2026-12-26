@@ -9,10 +9,10 @@ import { createSimulatedProvider } from './simulated.js';
  * Alerts never depend on it: if every real provider is down the chain still ends in `simulated`, and the
  * text alert path (sockets) is untouched.
  */
-export function createMediaService({ config, providers: injected, log = console } = {}) {
+export function createMediaService({ config, providers: injected, cache = null, log = console } = {}) {
   const m = config.media;
   const all = injected ?? {
-    livekit: createLivekitProvider(m.livekit),
+    livekit: createLivekitProvider(m.livekit, undefined, { cache }),
     hls: createHlsProvider(m.hls, { salt: m.roomSalt, log }),
     simulated: createSimulatedProvider(),
   };

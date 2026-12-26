@@ -7,8 +7,9 @@
  */
 import nodemailer from 'nodemailer';
 import { sendViaResend } from '../mail/resend.js';
+import { recordProviderError } from '../healthErrors.js';
 
-export function createMailer(mail = { transport: 'console', provider: 'console', from: 'ZeroSignal <no-reply@localhost>' }, { log = console.log, fetchImpl } = {}) {
+export function createMailer(mail = { transport: 'console', provider: 'console', from: 'ZeroSignal <no-reply@localhost>' }, { log = console.log, fetchImpl, cache = null } = {}) {
   const provider = (mail.provider || mail.transport || 'console').toLowerCase();
   const outbox = [];
   let smtp = null;
@@ -27,11 +28,16 @@ export function createMailer(mail = { transport: 'console', provider: 'console',
         return { delivered: true, provider: 'memory', sandboxBlocked: false };
       }
       if (provider === 'resend') {
-        return sendViaResend({ apiKey: mail.apiKey, ...full }, { fetchImpl, log });
+        return sendViaResend({ apiKey: mail.apiKey, ...full }, { fetchImpl, log, cache });
       }
       if (provider === 'smtp') {
-        await getSmtp().sendMail(full);
-        return { delivered: true, provider: 'smtp', sandboxBlocked: false };
+        try {
+          await getSmtp().sendMail(full);
+          return { delivered: true, provider: 'smtp', sandboxBlocked: false };
+        } catch (err) {
+          await recordProviderError(cache, 'mail', err);
+          throw err;
+        }
       }
       log(`\n✉  [mail:console] to=${full.to}\n   subject: ${full.subject}\n${full.text.split('\n').map((l) => `   ${l}`).join('\n')}\n`);
       return { delivered: false, provider: 'console', sandboxBlocked: false, note: 'console transport: not actually sent' };

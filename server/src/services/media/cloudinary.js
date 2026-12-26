@@ -5,6 +5,7 @@
  */
 import crypto from 'node:crypto';
 import { v2 as cloudinarySdk } from 'cloudinary';
+import { recordProviderError } from '../healthErrors.js';
 
 export const ALLOWED_IMAGE_MIMES = Object.freeze(['image/jpeg', 'image/png', 'image/webp']);
 export const ALLOWED_AUDIO_MIMES = Object.freeze(['audio/mpeg', 'audio/mp3', 'audio/ogg', 'audio/wav', 'audio/x-wav']);
@@ -36,7 +37,7 @@ export function buildTierImageUrl(publicId, tier, { survivalMode = false, cloudN
   return `https://res.cloudinary.com/${encodeURIComponent(cloudName)}/image/upload/${transform}/${publicId}`;
 }
 
-export function createCloudinaryService(cfg = {}, { sdk = cloudinarySdk } = {}) {
+export function createCloudinaryService(cfg = {}, { sdk = cloudinarySdk, cache = null } = {}) {
   const configured = Boolean(cfg.cloudName && cfg.apiKey && cfg.apiSecret);
   const retentionDays = Math.max(1, Number(cfg.retentionDays) || 30);
 
@@ -52,7 +53,10 @@ export function createCloudinaryService(cfg = {}, { sdk = cloudinarySdk } = {}) 
   function uploadBuffer(buffer, options) {
     return new Promise((resolve, reject) => {
       const stream = sdk.uploader.upload_stream(options, (err, result) => {
-        if (err) return reject(err);
+        if (err) {
+          recordProviderError(cache, 'cloudinary', err).catch(() => {});
+          return reject(err);
+        }
         return resolve(result);
       });
       stream.end(buffer);
@@ -120,6 +124,7 @@ export function createCloudinaryService(cfg = {}, { sdk = cloudinarySdk } = {}) 
       return { deleted: ok, result: res?.result ?? 'unknown' };
     } catch (err) {
       if (/not found/i.test(err?.message || '')) return { deleted: true, result: 'not found' };
+      await recordProviderError(cache, 'cloudinary', err);
       throw err;
     }
   }

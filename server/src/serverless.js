@@ -74,8 +74,8 @@ export function getServerlessApp({ env = process.env } = {}) {
   const mediaConfig = isHlsDisabledOnServerless(env)
     ? { ...config, media: { ...config.media, providers: (config.media?.providers ?? []).filter((p) => p !== 'hls'), hls: { ...(config.media?.hls ?? {}), enabled: false, baseUrl: '' } } }
     : config;
-  const media = createMediaService({ config: mediaConfig });
-  const cloudinary = createCloudinaryService(config.cloudinary);
+  const media = createMediaService({ config: mediaConfig, cache });
+  const cloudinary = createCloudinaryService(config.cloudinary, { cache });
   const realtime = createServerlessRealtimeNoop();
 
   mongoose.set('bufferTimeoutMS', 4000);

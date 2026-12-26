@@ -8,6 +8,7 @@ import { aiStats } from '../services/analytics.js';
 import { asyncHandler } from '../utils/errors.js';
 import { sanitizeText } from '../utils/sanitize.js';
 import { purgeExpiredCloudinaryMedia } from '../services/media/cleanup.js';
+import { HEALTH_ERROR_PROVIDERS, readProviderError } from '../services/healthErrors.js';
 
 const DB_STATES = { 0: 'down', 1: 'up', 2: 'connecting', 3: 'disconnecting' };
 
@@ -92,7 +93,11 @@ export function adminRoutes({ config, ai, realtime, startedAt, limiters, account
 
   r.get('/health', asyncHandler(async (_req, res) => {
     const health = await collectHealth({ config, ai, realtime, startedAt, media, cache });
-    for (const name of ['groq', 'gemini']) health[name].lastError = (await cache?.getJson?.(`zs:lasterr:${name}`).catch(() => null)) ?? null;
+    const errors = await Promise.all(HEALTH_ERROR_PROVIDERS.map(async (name) => [name, await readProviderError(cache, name)]));
+    for (const [name, err] of errors) {
+      if (health[name]) health[name].lastError = err;
+      else if (name === 'livekit' && health.streaming) health.streaming.lastError = err;
+    }
     res.json(health);
   }));
 
