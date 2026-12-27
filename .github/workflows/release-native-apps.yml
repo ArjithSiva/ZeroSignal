@@ -80,12 +80,10 @@ jobs:
             exit 1
           fi
           echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > android/app/release.jks
-          cat > android/key.properties <<EOF
-          storePassword=${ANDROID_KEYSTORE_PASSWORD}
-          keyPassword=${ANDROID_KEY_PASSWORD}
-          keyAlias=${ANDROID_KEY_ALIAS}
-          storeFile=app/release.jks
-          EOF
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=app/release.jks\n' \
+            "${ANDROID_KEYSTORE_PASSWORD}" \
+            "${ANDROID_KEY_PASSWORD}" \
+            "${ANDROID_KEY_ALIAS}" > android/key.properties
 
       - name: Build release APK
         run: |
@@ -111,7 +109,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-release
-          path: ../release-artifacts/*
+          path: release-artifacts/*
           if-no-files-found: error
 
   windows-app:
@@ -163,7 +161,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: windows-release
-          path: ../release-artifacts/*
+          path: release-artifacts/*
           if-no-files-found: error
 
   publish-release:
